@@ -22,6 +22,7 @@ export default function Home() {
   return (
     <main>
       <h1>Upload guest list</h1>
+      <p><a href="/BasilBrass_Input_Template.xlsx" download>Download the input template (.xlsx)</a>: fill in the Guests and Event sheets, then upload it here.</p>
       <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
         <label>Passcode<br /><input name="passcode" type="password" required style={{ width: "100%", padding: 8 }} /></label>
         <label>Excel file (.xlsx)<br /><input name="file" type="file" accept=".xlsx,.xls" required /></label>
