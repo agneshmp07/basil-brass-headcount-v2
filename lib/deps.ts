@@ -1,0 +1,24 @@
+import { systemClock } from "./clock";
+import { FakeProvider } from "./email/fake";
+import { PostmarkProvider } from "./email/postmark";
+import type { SendDeps } from "./email/send";
+import { readReply, type Reader } from "./reader/readReply";
+import { MemoryStore } from "./store/memory";
+import { SupabaseStore } from "./store/supabase";
+
+export type AppDeps = SendDeps & { reader: Reader };
+
+// Local-dev singletons so state survives across requests in one server process.
+let memStore: MemoryStore | undefined;
+let fakeProvider: FakeProvider | undefined;
+
+export async function getDeps(): Promise<AppDeps> {
+  const fake = (process.env.EMAIL_PROVIDER ?? "fake") === "fake";
+  const store = fake ? (memStore ??= new MemoryStore()) : SupabaseStore.fromEnv();
+  const provider = fake ? (fakeProvider ??= new FakeProvider()) : new PostmarkProvider();
+  return {
+    store, provider, clock: systemClock, reader: readReply,
+    fromEmail: process.env.FROM_EMAIL ?? "headcount@example.com",
+    inboundDomain: process.env.INBOUND_DOMAIN ?? "inbound.example.com",
+  };
+}
