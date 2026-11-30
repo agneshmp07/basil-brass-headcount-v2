@@ -48,7 +48,7 @@ async function deliver(
   });
   if (!claimed) return { sent: false, reason: "duplicate" }; // HR-12
   try {
-    await deps.provider.send({ to, from: deps.fromEmail, subject, body: r.body, replyTo, messageId });
+    await deps.provider.send({ to, from: deps.fromEmail, subject, body: r.body, replyTo, messageId, idempotencyKey: key });
     const sent_at = deps.clock.now();
     await deps.store.updateMessage(claimed.id, { status: "sent", sent_at });
     return { sent: true, message: { ...claimed, status: "sent", sent_at } };
