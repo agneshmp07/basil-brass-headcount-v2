@@ -21,9 +21,12 @@ flowchart LR
     G2[Replies in own words]
     G3[Gets waitlist notice]
   end
-  subgraph EMAIL[Email provider]
-    E1[Outbound sender: subject starts EV-ID]
-    E2[Reply inbox webhook]
+  subgraph CRON[cron-job.org]
+    C1[Every 1 min: POST /api/tick + Bearer CRON_SECRET]
+  end
+  subgraph EMAIL[Email]
+    E1[Outbound sender: host's Google Workspace SMTP, subject starts EV-ID]
+    E2[Reply inbox: Resend inbound webhook, rsvp+token at resend.app]
     E3[Result emails]
   end
   subgraph AI[LLM reply reader]
@@ -38,7 +41,7 @@ flowchart LR
     P5[Accuracy report: v2]
     P6[Insights: v2]
   end
-  subgraph DB[Supabase]
+  subgraph DB[Neon Postgres]
     D1[(events, guests)]
     D2[(messages, reply_readings)]
     D3[(final_results)]
@@ -50,6 +53,7 @@ flowchart LR
   P1 -- invalid --> H2
   P1 -- valid --> D1
   P1 --> P2
+  C1 --> P2
   D2 --> P2
   P2 --> E1 --> G1 --> G2 --> E2 --> A1
   A1 -- unclear, first time --> E1
@@ -77,10 +81,11 @@ flowchart LR
 | 3 | File validator | App | Input | Collects every error; if any, emails the host and sends nothing to guests | `lib/roster/validate.ts` |
 | 4 | File-error email | Host | Input | Lists what is wrong | `lib/email/templates.ts#fileError` |
 | 5 | Scheduler (tick) | App | Context | Every minute: due invites, reminders, clarifications, window close | `app/api/tick/route.ts`, `lib/scheduler/tick.ts` |
+| 5a | External cron | cron-job.org | Trigger | Calls `POST /api/tick` every minute with `Authorization: Bearer CRON_SECRET` (Vercel Hobby allows only daily crons). Unauthorised calls get 401. | cron-job.org job (outside the repo) |
 | 6 | Contact rules | App | Context | `canEmail(guest, kind)`: do-not-contact, ≤2 reminders, ≤1 clarification, before close | `lib/rules/contact.ts` |
-| 7 | Outbound sender | Email | Context | Re-checks `canEmail` at send time; `[EV-ID]` subject; Reply-To token | `lib/email/send.ts`, `lib/email/provider.ts` |
+| 7 | Outbound sender | Email | Context | Re-checks `canEmail` at send time; `[EV-ID]` subject; Reply-To token | `lib/email/send.ts`, `lib/email/provider.ts`; sends via `lib/email/smtp.ts` (host's Google Workspace account) |
 | 8 | Guest emails | Guests | Context | Invite, reminder, clarification | `lib/email/templates.ts` |
-| 9 | Reply inbox | Email | Processing | Webhook; matches the reply to a guest by token; stores raw text; skips auto-replies | `app/api/inbound/route.ts` |
+| 9 | Reply inbox | Email | Processing | Webhook; matches the reply to a guest by token; stores raw text; skips auto-replies | `app/api/inbound/resend/route.ts` (Resend `email.received`, Svix-signed; body fetched via API); `app/api/inbound/route.ts` (Postmark, alternative) |
 | 10 | Reply reader | AI | Processing | One reply becomes a `ReplyReading` (schema-checked, confidence) | `lib/reader/readReply.ts`, `lib/reader/prompt.ts` |
 | 11 | Guest state updater | App | Processing | Applies the reading: YES / NO / UNCLEAR / OPT_OUT, sets `do_not_contact` | `lib/guests/applyReading.ts` |
 | 12 | Seat allocator | App | Processing | Pure function: VIPs first, reply order, first-fit, capacity assert | `lib/allocate/allocate.ts` |
@@ -95,7 +100,7 @@ flowchart LR
 | 21 | Misread finder | AI | Improve | Suggests prompt and category fixes; never applies them | `lib/feedback/misreadFinder.ts` (v2) |
 | 22 | Approve gate | Host | Improve | Accept or reject each suggestion | `app/rules/page.tsx` (v2) |
 
-## 3. Data model (Supabase)
+## 3. Data model (Neon Postgres; migrations in `supabase/migrations/`, run with `npm run migrate`)
 
 ```sql
 events(
@@ -139,6 +144,17 @@ rule_versions(id uuid pk, prompt text, dietary_categories text[], status text, a
 ```
 
 `messages.idempotency_key` being unique is what makes the tick safe to run twice.
+
+## 3a. Deployment
+
+| Piece | Service |
+|---|---|
+| App + API | Vercel (Hobby) — https://basil-brass-headcount-nu.vercel.app |
+| Database | Neon Postgres (`DATABASE_URL`) |
+| Scheduler | cron-job.org → `/api/tick` every minute |
+| Send email | Host's Google Workspace SMTP (`EMAIL_PROVIDER=smtp`) — sent as the host's own address |
+| Receive replies | Resend inbound (`*.resend.app`) → `/api/inbound/resend` |
+| LLM | OpenRouter: reader `LLM_MODEL`, misread finder `MISREAD_MODEL` |
 
 ## 4. Repo layout
 

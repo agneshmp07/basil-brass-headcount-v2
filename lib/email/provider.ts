@@ -10,6 +10,6 @@ export interface OutboundEmail {
   idempotencyKey?: string;
 }
 export interface EmailProvider {
-  name: "postmark" | "resend" | "fake";
+  name: "postmark" | "resend" | "smtp" | "fake";
   send(e: OutboundEmail): Promise<{ providerId: string }>;
 }
