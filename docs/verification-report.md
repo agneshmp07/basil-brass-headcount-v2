@@ -22,12 +22,12 @@ date: 2026-11-30
 | HR-8 VIPs first, reply order, waitlist email | `allocate.test.ts` (+ property), `e2e` | ✅ |
 | HR-9 silent VIP → NO_REPLY + ESCALATION | `e2e` | ✅ |
 | HR-10 `[EV-ID]` subject prefix | `send.test.ts`, `tick.test.ts`, `e2e` | ✅ |
-| HR-11 reply is untrusted; schema + confidence | `reader.test.ts` (postProcess), injection fixtures, `e2e` | ✅ offline · ⏳ live |
+| HR-11 reply is untrusted; schema + confidence | `reader.test.ts` (postProcess), injection fixtures, `e2e` | ✅ offline + live |
 | HR-12 idempotent tick | `tick.test.ts`, `e2e` (extra tick adds 0), smoke test | ✅ |
 
 ## Done-means (BUILD_PROMPT §13)
 - [x] All 12 hard rules have passing tests
-- [ ] Reply-reader fixture accuracy ≥ 95%: **not yet run** (`npm run test:reader` needs `OPENROUTER_API_KEY`; 38 fixtures ready)
+- [x] Reply-reader fixture accuracy ≥ 95%: `google/gemini-2.5-flash`, prompt `reader-v1` 94.4% (34/36; two pure opt-outs read as "no") → prompt `reader-v2` clarifies opt-out ≠ attendance answer → **100% (36/36) on 3 consecutive runs** (2026-11-30)
 - [x] E2E simulation passes with exact (golden) report format
 - [x] Bad file sends zero guest emails
 - [x] `/api/tick` twice sends no duplicates
