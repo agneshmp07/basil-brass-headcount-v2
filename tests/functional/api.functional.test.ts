@@ -66,6 +66,12 @@ describe("POST /api/upload", () => {
     vi.stubEnv("ADMIN_PASSCODE", "");
     expect((await upload(uploadReq(xlsx(), ""))).status).toBe(401);
   });
+  it("demo mode (NEXT_PUBLIC_UPLOAD_OPEN=1) accepts an upload with no passcode", async () => {
+    vi.stubEnv("NEXT_PUBLIC_UPLOAD_OPEN", "1");
+    const res = await upload(uploadReq(xlsx(), ""));
+    expect(res.status).toBe(200);
+    expect(await h.deps.store.listEvents()).toHaveLength(1);
+  });
   it("edge: no file chosen -> 400", async () => {
     expect((await upload(uploadReq(null))).status).toBe(400);
   });

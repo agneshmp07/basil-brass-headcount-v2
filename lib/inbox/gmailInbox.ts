@@ -6,8 +6,12 @@ import type { InboundMail } from "../guests/processReply";
 import { replyAddress } from "../email/replyAddress";
 
 export interface Inbox {
-  /** Replies to these tokens received after `since`, skipping any whose Message-ID `isKnown` says was already handled. */
-  fetchReplies(tokens: string[], since: Date, isKnown: (messageId: string) => Promise<boolean>): Promise<InboundMail[]>;
+  /**
+   * Replies to these tokens received after `since`, skipping any whose Message-ID `isKnown` says was already handled.
+   * `aliases`: guest addresses that are the mailbox's own plus-aliases; the host's replies to those (sent from the mailbox,
+   * "Re:" subject, with In-Reply-To) are returned too, and processInbound matches them by In-Reply-To.
+   */
+  fetchReplies(tokens: string[], since: Date, isKnown: (messageId: string) => Promise<boolean>, aliases?: string[]): Promise<InboundMail[]>;
 }
 interface GmailHeader { name: string; value: string }
 interface GmailPart { mimeType?: string; body?: { data?: string }; parts?: GmailPart[]; headers?: GmailHeader[] }
@@ -63,17 +67,26 @@ export class GmailInbox implements Inbox {
     return `{${to}} after:${Math.floor(+since / 1000)}`;
   }
 
-  async fetchReplies(tokens: string[], since: Date, isKnown: (messageId: string) => Promise<boolean>): Promise<InboundMail[]> {
-    const ids = new Set<string>();
-    for (let i = 0; i < tokens.length; i += CHUNK) {
-      let page: string | undefined;
-      do {
-        const q = encodeURIComponent(this.query(tokens.slice(i, i + CHUNK), since));
-        const res = await this.get<{ messages?: { id: string }[]; nextPageToken?: string }>(`/messages?q=${q}&maxResults=100${page ? `&pageToken=${page}` : ""}`);
-        for (const m of res.messages ?? []) ids.add(m.id);
-        page = res.nextPageToken;
-      } while (page);
-    }
+  /** Search query for the host's own replies to plus-alias guests, e.g. {to:host+meera@gmail.com} from:me subject:Re after:… */
+  aliasQuery(aliases: string[], since: Date): string {
+    return `{${aliases.map((a) => `to:${a}`).join(" ")}} from:me subject:Re after:${Math.floor(+since / 1000)}`;
+  }
+
+  private async search(q: string, into: Set<string>) {
+    let page: string | undefined;
+    do {
+      const res = await this.get<{ messages?: { id: string }[]; nextPageToken?: string }>(`/messages?q=${encodeURIComponent(q)}&maxResults=100${page ? `&pageToken=${page}` : ""}`);
+      for (const m of res.messages ?? []) into.add(m.id);
+      page = res.nextPageToken;
+    } while (page);
+  }
+
+  async fetchReplies(tokens: string[], since: Date, isKnown: (messageId: string) => Promise<boolean>, aliases: string[] = []): Promise<InboundMail[]> {
+    const tokenIds = new Set<string>();
+    for (let i = 0; i < tokens.length; i += CHUNK) await this.search(this.query(tokens.slice(i, i + CHUNK), since), tokenIds);
+    const aliasIds = new Set<string>();
+    for (let i = 0; i < aliases.length; i += CHUNK) await this.search(this.aliasQuery(aliases.slice(i, i + CHUNK), since), aliasIds);
+    const ids = new Set([...tokenIds, ...aliasIds]);
     const out: InboundMail[] = [];
     for (const id of ids) {
       const meta = await this.get<GmailMessage>(`/messages/${id}?format=metadata&metadataHeaders=Message-ID`);
@@ -83,6 +96,8 @@ export class GmailInbox implements Inbox {
       const headers = Object.fromEntries((full.payload?.headers ?? []).map((h) => [h.name, h.value]));
       const h = (n: string) => Object.entries(headers).find(([k]) => k.toLowerCase() === n)?.[1] ?? "";
       headers["Message-ID"] = mid;
+      // Alias hits are the host's own mail: keep only real replies (so a sent invite is never read as an RSVP).
+      if (!tokenIds.has(id) && (!/^re:/i.test(h("subject").trim()) || !h("in-reply-to").trim())) continue;
       out.push({
         from: h("from"),
         to: [h("to"), h("cc"), h("delivered-to")].join(",").split(",").map((s) => s.trim()).filter(Boolean),

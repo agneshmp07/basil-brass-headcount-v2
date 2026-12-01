@@ -1,0 +1,184 @@
+/* ---------- Wow layer: motion and effects (see globals.css for the base theme) ---------- */
+
+.glow {
+  position: fixed;
+  width: 420px;
+  height: 420px;
+  margin: -210px 0 0 -210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(124, 242, 176, 0.22), rgba(217, 169, 79, 0.08) 45%, transparent 70%);
+  pointer-events: none;
+  z-index: -1;
+  transition: left 0.25s ease-out, top 0.25s ease-out;
+}
+
+/* Hero: letters fly in one by one, then wave forever.
+   Each letter carries its own colour (--c): background-clip:text drops transformed children. */
+.hero h1 { background: none; color: var(--ink); }
+.letter {
+  color: var(--c, var(--ink));
+  text-shadow: 0 0 34px color-mix(in srgb, var(--c, #fff) 45%, transparent);
+  display: inline-block;
+  animation: letterIn 0.9s cubic-bezier(.2, 1.6, .4, 1) both, wave 4s ease-in-out infinite;
+  animation-delay: var(--d, 0s), calc(var(--d, 0s) + 1s);
+}
+@keyframes letterIn {
+  from { opacity: 0; transform: translateY(70px) rotate(12deg) scale(0.6); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes wave {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+/* Step cards: rise in, tilt under the pointer */
+.step {
+  animation: rise 0.8s cubic-bezier(.2, 1, .3, 1) both;
+  transition: transform 0.25s ease-out, border-color 0.3s, box-shadow 0.3s;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.step:hover { box-shadow: 0 20px 60px -20px var(--basil); }
+@keyframes rise { from { opacity: 0; transform: translateY(40px) scale(0.95); } }
+
+/* Launch button: shine sweep on hover */
+.go { position: relative; overflow: hidden; transition: transform 0.2s cubic-bezier(.2, 1.4, .4, 1), box-shadow 0.2s; }
+.go::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.go:hover:not(:disabled)::after { animation: shine 0.9s ease; }
+@keyframes shine { to { transform: translateX(120%); } }
+
+/* Confetti pieces (created by app/page.tsx on success) */
+.confetto {
+  position: fixed;
+  left: 50%;
+  top: 45%;
+  width: 10px;
+  height: 14px;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 10;
+  animation: burst 2.2s cubic-bezier(.1, .7, .3, 1) forwards;
+}
+@keyframes burst {
+  0% { transform: translate(-50%, -50%) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y) + 520px)) rotate(var(--r)) scale(0.6); opacity: 0; }
+}
+
+.ticker span { animation-duration: 14s; }
+
+/* Event page: tiles pop in and lift on hover; rows slide in */
+.tile { animation: rise 0.7s cubic-bezier(.2, 1.4, .4, 1) both; transition: transform 0.3s, box-shadow 0.3s; }
+.tile:hover { transform: translateY(-6px) scale(1.03); box-shadow: 0 20px 50px -20px var(--basil); }
+.tile:nth-child(2) { animation-delay: 0.1s; }
+.tile:nth-child(3) { animation-delay: 0.2s; }
+.tile:nth-child(4) { animation-delay: 0.3s; }
+.event .title { animation: letterIn 1s cubic-bezier(.2, 1.4, .4, 1) both; }
+.event tbody tr { animation: rise 0.5s both; }
+
+/* Home page link to /demo: pulsing neon pill */
+.demo-link {
+  padding: 8px 18px; border-radius: 999px; border: 2px solid var(--brass); color: var(--brass) !important;
+  text-decoration: none; box-shadow: 0 0 18px -4px var(--brass); animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 50% { box-shadow: 0 0 34px 0 var(--brass); } }
+
+/* ---------- Site-wide layer (app/Fx.tsx) ---------- */
+.fx-canvas { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+
+.spark {
+  position: fixed;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 20;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 12px currentColor;
+  animation: spark 0.9s ease-out forwards;
+}
+@keyframes spark {
+  to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0); opacity: 0; }
+}
+
+.ripple {
+  position: fixed;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid var(--basil);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 20;
+  animation: ripple 0.9s cubic-bezier(.1, .8, .3, 1) forwards;
+}
+@keyframes ripple { to { transform: scale(14); opacity: 0; border-width: 0.5px; } }
+
+/* Curtain: two-tone wipe that reveals the page on load */
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: linear-gradient(120deg, var(--basil) 0 50%, var(--brass) 50% 100%);
+  animation: curtain 1.1s cubic-bezier(.8, 0, .2, 1) 0.15s forwards;
+}
+@keyframes curtain { to { clip-path: inset(0 0 100% 0); } }
+.curtain { clip-path: inset(0 0 0 0); }
+
+/* Hero glitch: RGB-split jitter on hover */
+.hero h1 { position: relative; cursor: default; }
+.hero h1:hover .letter { animation: glitch 0.35s steps(2) infinite; }
+.hero h1:hover .letter:nth-child(odd) { animation-direction: reverse; }
+@keyframes glitch {
+  0% { transform: translate(0, 0); text-shadow: 3px 0 var(--rose), -3px 0 #7cc8ff; }
+  25% { transform: translate(-3px, 2px) skewX(8deg); }
+  50% { transform: translate(3px, -2px); text-shadow: -3px 0 var(--rose), 3px 0 #7cc8ff; }
+  75% { transform: translate(-2px, -1px) skewX(-6deg); }
+  100% { transform: translate(0, 0); }
+}
+
+/* Card border: rotating conic glow */
+@property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.card { position: relative; isolation: isolate; }
+.card::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(from var(--spin), var(--basil), var(--brass), var(--rose), #7cc8ff, var(--basil));
+  animation: spin 6s linear infinite;
+  filter: blur(6px);
+  opacity: 0.7;
+}
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--bg);
+  opacity: 0.92;
+}
+@keyframes spin { to { --spin: 360deg; } }
+
+/* Step numbers: shimmering gradient text */
+.step b {
+  background: linear-gradient(90deg, var(--brass), var(--basil), var(--brass));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sheen 3s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letter, .confetto, .step, .tile, .event .title, .event tbody tr, .step b, .card::before { animation: none !important; }
+  .glow, .spark, .ripple, .fx-canvas, .curtain { display: none; }
+}

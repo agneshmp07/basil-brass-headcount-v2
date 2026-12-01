@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getDeps } from "@/lib/deps";
 import { ingestRoster } from "@/lib/roster/ingest";
+import { demoMode } from "@/lib/demoMode";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 
@@ -18,7 +19,7 @@ const fail = (message: string, status: number) => NextResponse.json({ ok: false,
 export async function POST(req: Request) {
   let form: FormData;
   try { form = await req.formData(); } catch { return fail("Invalid upload.", 400); }
-  if (!passcodeOk(String(form.get("passcode") ?? ""))) return fail("Wrong passcode.", 401);
+  if (!demoMode() && !passcodeOk(String(form.get("passcode") ?? ""))) return fail("Wrong passcode.", 401);
   const file = form.get("file");
   if (!(file instanceof File)) return fail("Please choose a file.", 400);
   if (file.size > MAX_BYTES) return fail("The file is larger than 2 MB.", 413);

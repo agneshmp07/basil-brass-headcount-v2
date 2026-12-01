@@ -24,7 +24,7 @@ export function postProcess(rawJson: unknown, cleanedText: string, categories?: 
   return r;
 }
 
-/** OpenRouter implementation. Model from LLM_MODEL (ADR-0001). */
+/** OpenAI-compatible chat API. Default OpenRouter; set LLM_BASE_URL + LLM_API_KEY to use another (e.g. Google Gemini). Model from LLM_MODEL (ADR-0001). */
 export const readReply: Reader = async ({ guestName, emailBody, isClarificationReply }, opts) => {
   const model = process.env.LLM_MODEL || "google/gemini-2.5-flash";
   const text = cleanReply(emailBody);
@@ -32,9 +32,10 @@ export const readReply: Reader = async ({ guestName, emailBody, isClarificationR
   if (!text) return { reading: unclearReading("empty"), model, promptVersion: PROMPT_VERSION, raw: null };
   let raw: string | null = null;
   try {
-    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const base = process.env.LLM_BASE_URL || "https://openrouter.ai/api/v1";
+    const res = await fetch(`${base}/chat/completions`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${process.env.LLM_API_KEY || process.env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model,
         temperature: 0,

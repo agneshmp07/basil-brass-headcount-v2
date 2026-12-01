@@ -13,7 +13,7 @@ const TABS = [{ id: "events", label: "Events", href: "/dashboard" }, { id: "rule
 /** Breaks out of the narrow root layout so the dashboard can use the full width. */
 export function Shell({ tab, children }: { tab: (typeof TABS)[number]["id"]; children: ReactNode }) {
   return (
-    <div style={{ position: "relative", left: "50%", transform: "translateX(-50%)", width: "min(1240px, calc(100vw - 32px))", color: C.ink, lineHeight: 1.5 }}>
+    <div style={{ position: "relative", left: "50%", transform: "translateX(-50%)", width: "min(1240px, calc(100vw - 32px))", margin: "24px 0 48px", padding: "24px 28px 40px", background: C.bg, color: C.ink, lineHeight: 1.5, borderRadius: 22, boxShadow: "0 30px 80px -40px rgba(0,0,0,.6)" }}>
       <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 24px", paddingBottom: 16, borderBottom: `1px solid ${C.line}`, marginBottom: 24 }}>
         <b style={{ fontSize: 18 }}>Basil &amp; Brass <span style={{ fontWeight: 400, color: C.muted, fontSize: 14 }}>Headcount dashboard</span></b>
         <nav aria-label="Dashboard" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>

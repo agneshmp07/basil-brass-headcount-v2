@@ -21,11 +21,11 @@
     "test:reader": "READER_LIVE=1 vitest run tests/reader.live.test.ts",
     "simulate": "tsx scripts/simulate-event.ts",
     "migrate": "node --env-file=.env.local scripts/migrate.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:env": "node --env-file-if-exists=.env.local scripts/check-env.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
-    "@supabase/supabase-js": "^2.119.2",
     "next": "^15.5.29",
     "nodemailer": "^10.6.2",
     "react": "^19.3.1",

@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { tick } from "@/lib/scheduler/tick";
-import { replyAddress, tokenFromAddress } from "@/lib/email/replyAddress";
+import { isMailboxAlias, replyAddress, tokenFromAddress } from "@/lib/email/replyAddress";
 import { GmailInbox, bodyText, type Inbox } from "@/lib/inbox/gmailInbox";
 import { pollReplies } from "@/lib/inbox/pollReplies";
 import type { InboundMail } from "@/lib/guests/processReply";
@@ -116,6 +116,53 @@ describe("Gmail API reader", () => {
     expect(out[0]).toMatchObject({ from: "Guest <g@x.com>", to: [addr("tok1")], body: "Yes please, +1", inReplyTo: "<orig@gmail.com>", receivedAt: new Date(1767261600000) });
     expect(calls.filter((c) => c.includes("format=full"))).toHaveLength(1); // the known message was never downloaded
   });
+  it("also finds the host's own replies to plus-alias guests, but never their sent invites", async () => {
+    const calls: string[] = [];
+    const fake = (async (url: string) => {
+      calls.push(url);
+      const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200 });
+      if (url.includes("oauth2")) return json({ access_token: "at", expires_in: 3600 });
+      if (url.includes("/messages?q=")) return json({ messages: decodeURIComponent(url).includes("from:me") ? [{ id: "re1" }, { id: "inv1" }] : [] });
+      const id = url.includes("/messages/re1") ? "re1" : "inv1";
+      const headers = id === "re1"
+        ? [{ name: "Message-ID", value: "<re1@mail>" }, { name: "From", value: HOST }, { name: "To", value: "host.person+meera@gmail.com" }, { name: "Subject", value: "Re: [EV-01] You're invited" }, { name: "In-Reply-To", value: "<inv@gmail.com>" }]
+        : [{ name: "Message-ID", value: "<inv1@mail>" }, { name: "From", value: HOST }, { name: "To", value: "host.person+meera@gmail.com" }, { name: "Subject", value: "[EV-01] You're invited" }];
+      return json({ id, internalDate: "1767261600000", payload: { mimeType: "text/plain", headers, body: { data: b64("yes") } } });
+    }) as unknown as typeof fetch;
+    const gi = new GmailInbox(HOST, { clientId: "c", clientSecret: "s", refreshToken: "r" }, fake);
+    const out = await gi.fetchReplies(["tok1"], new Date("2026-01-01T09:00:00Z"), async () => false, ["host.person+meera@gmail.com"]);
+    const qs = calls.filter((c) => c.includes("?q=")).map((c) => decodeURIComponent(c.split("q=")[1].split("&")[0]));
+    expect(qs).toContain("{to:host.person+meera@gmail.com} from:me subject:Re after:1767258000");
+    expect(out.map((m) => m.headers!["Message-ID"])).toEqual(["<re1@mail>"]); // the sent invite is dropped
+  });
+
+  it("demo list on the host's own plus-addresses: the host's reply is matched by In-Reply-To and counted", async () => {
+    const { guests } = await setupEvent(d, { guestRows: [["G001", "Meera", "host.person+meera@gmail.com", "Yes"], ["G002", "Real Guest", "real@example.com", "No"]] });
+    await tick(d);
+    const inv = d.provider.sent.find((e) => e.to === guests[0].email)!;
+    let asked: string[] = [];
+    const selfReply: Inbox = {
+      fetchReplies: async (_t, _s, _k, aliases = []) => {
+        asked = aliases;
+        return [{ from: HOST, to: [guests[0].email], subject: "Re: [EV-01] You're invited", body: "Yes, I'll be there!", headers: { "Message-ID": "<self1@mail.gmail.com>" }, inReplyTo: inv.messageId, receivedAt: d.clock.now() }];
+      },
+    };
+    const r = await pollReplies(d, selfReply);
+    expect(asked).toEqual(["host.person+meera@gmail.com"]); // the real guest's address is never searched
+    expect(r.actions).not.toHaveProperty("unmatched");
+    expect((await d.store.getGuest(guests[0].id))!.state).toBe("YES");
+  });
+
+  it("isMailboxAlias: only plus-aliases of the mailbox itself, never the mailbox, other people or reply tokens", () => {
+    expect(isMailboxAlias("host.person+meera@gmail.com", HOST)).toBe(true);
+    expect(isMailboxAlias("HOST.PERSON+Meera@Gmail.com", HOST)).toBe(true);
+    expect(isMailboxAlias(HOST, HOST)).toBe(false);
+    expect(isMailboxAlias("someone+x@gmail.com", HOST)).toBe(false);
+    expect(isMailboxAlias("host.person+x@yahoo.com", HOST)).toBe(false);
+    expect(isMailboxAlias("host.person+rsvp-abc@gmail.com", HOST)).toBe(false);
+    expect(isMailboxAlias("host.person+x@gmail.com", undefined)).toBe(false);
+  });
+
   it("falls back to the HTML body with tags removed", () => {
     expect(bodyText({ mimeType: "text/html", body: { data: b64("Yes<br>we&amp;us") } })).toBe("Yes\nwe&us");
   });

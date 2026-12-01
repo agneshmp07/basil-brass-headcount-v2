@@ -8,7 +8,6 @@ import { readReply, type Reader } from "./reader/readReply";
 import { MemoryStore } from "./store/memory";
 import { PgStore } from "./store/postgres";
 import type { Store } from "./store/types";
-import { SupabaseStore } from "./store/supabase";
 import { GmailInbox, type Inbox } from "./inbox/gmailInbox";
 
 export type AppDeps = SendDeps & { reader: Reader; inbox?: Inbox };
@@ -20,9 +19,7 @@ let fakeProvider: FakeProvider | undefined;
 
 export async function getDeps(): Promise<AppDeps> {
   const fake = (process.env.EMAIL_PROVIDER ?? "fake") === "fake";
-  const store: Store = process.env.DATABASE_URL ? (pgStore ??= PgStore.fromEnv())
-    : process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY ? SupabaseStore.fromEnv()
-    : (memStore ??= new MemoryStore());
+  const store: Store = process.env.DATABASE_URL ? (pgStore ??= PgStore.fromEnv()) : (memStore ??= new MemoryStore());
   const provider = fake ? (fakeProvider ??= new FakeProvider()) : process.env.EMAIL_PROVIDER === "smtp" ? new SmtpProvider() : process.env.EMAIL_PROVIDER === "resend" ? new ResendProvider() : new PostmarkProvider();
   return {
     store, provider, clock: systemClock, reader: readReply,

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { safeEqual } from "@/lib/auth";
 import { getDeps } from "@/lib/deps";
-import { tick } from "@/lib/scheduler/tick";
-import { pollReplies } from "@/lib/inbox/pollReplies";
+import { runScheduler } from "@/lib/scheduler/runScheduler";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // a pass may send a batch of emails
 
 async function handle(req: Request) {
   const secret = process.env.CRON_SECRET ?? "";
@@ -13,13 +13,7 @@ async function handle(req: Request) {
     console.warn(`[tick] rejected: ${m ? "wrong secret" : "no Bearer header"} (${req.method})`); // shows a misconfigured cron in the logs
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  const deps = await getDeps();
-  // Read new replies from the host's Gmail first, so this pass sees them. A Gmail problem must not stop the sending.
-  let replies: unknown = "inbox not configured";
-  if (deps.inbox) {
-    try { replies = await pollReplies(deps, deps.inbox); } catch (e) { replies = { error: (e as Error).message }; console.error("pollReplies failed", e); }
-  }
-  const result = { ...(await tick(deps)), replies };
+  const result = await runScheduler(await getDeps());
   console.log(`[tick] ok ${req.method} ${JSON.stringify(result)}`); // one line per scheduler run, so the cron can be checked in the logs
   return NextResponse.json(result);
 }

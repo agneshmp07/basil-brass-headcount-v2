@@ -1,4 +1,4 @@
-// Applies supabase/migrations/*.sql in order to DATABASE_URL. Idempotent via schema_migrations.
+// Applies supabase/migrations/*.sql (folder name kept for history) in order to DATABASE_URL. Idempotent via schema_migrations.
 import { Pool } from "@neondatabase/serverless";
 import { readdirSync, readFileSync } from "node:fs";
 

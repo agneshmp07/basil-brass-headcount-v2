@@ -6,15 +6,15 @@ Event hosts upload one Excel file; the app emails every guest, reads their free-
 
 1. `npm install`
 2. `cp .env.example .env.local` and fill in the values (see the table below).
-3. Supabase: run `supabase/migrations/0001_init.sql` in the SQL editor (or via the Supabase CLI) to create the initial schema.
-4. For local development, leave `EMAIL_PROVIDER=fake`. The app then uses an in-memory store and a fake email provider, so no database or mail account is needed. State lasts only for the life of the dev server process.
+3. Neon: set `DATABASE_URL` to the Neon connection string, then run `npm run migrate` to create the schema.
+4. `npm run check:env` lists any missing or invalid settings.
+5. For local development, leave `DATABASE_URL` and `EMAIL_PROVIDER` unset. The app then uses an in-memory store and a fake email provider, so no database or mail account is needed. State lasts only for the life of the dev server process.
 
 ## Environment variables
 
 | Variable | Meaning |
 |---|---|
-| `SUPABASE_URL` | Supabase project URL (used when `EMAIL_PROVIDER` is not `fake`). |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase key for all state reads and writes. Keep it secret. |
+| `DATABASE_URL` | Neon Postgres connection string. All state is stored here. Keep it secret. |
 | `OPENROUTER_API_KEY` | Key for the OpenRouter API, which serves both LLM calls. |
 | `LLM_MODEL` | Model for the reply reader. Default `google/gemini-2.5-flash`. |
 | `MISREAD_MODEL` | Model for the v2 misread finder. Default `anthropic/claude-sonnet-4.5`. |
@@ -40,7 +40,6 @@ Event hosts upload one Excel file; the app emails every guest, reads their free-
 `POST`/`GET /api/tick` runs the invites, reminders and window close. It must be called every minute. Every call is idempotent, so a duplicate call sends nothing new.
 
 - **Vercel:** `vercel.json` already defines a cron that calls `/api/tick` every minute (`* * * * *`). Vercel sends `Authorization: Bearer $CRON_SECRET`. Per-minute cron requires a Vercel Pro plan.
-- **Supabase:** alternatively, schedule `pg_cron` with `pg_net` to call `/api/tick` every minute with the header `Authorization: Bearer <CRON_SECRET>`.
 
 ## Inbound email
 

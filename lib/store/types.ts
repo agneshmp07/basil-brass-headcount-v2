@@ -1,6 +1,6 @@
 import type { Actual, Event, FinalResult, Guest, Message, RuleVersion, StoredReading } from "../types";
 
-/** Persistence port. Supabase in prod, memory in tests/simulation. */
+/** Persistence port. Postgres (Neon) in prod, memory in tests/simulation. */
 export interface Store {
   createEvent(e: Omit<Event, "id" | "created_at">, guests: Omit<Guest, "id" | "event_id">[]): Promise<{ event: Event; guests: Guest[] }>;
   getEvent(id: string): Promise<Event | null>;
