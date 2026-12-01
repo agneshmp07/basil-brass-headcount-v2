@@ -13,6 +13,7 @@ const checks = [
   ["input template is downloadable", "GET", "/BasilBrass_Input_Template.xlsx", (r) => r.status === 200],
   ["rules & learning page loads", "GET", "/dashboard/rules", (r) => r.status === 200],
   ["dashboard loads", "GET", "/dashboard", (r) => r.status === 200],
+  ["privacy policy loads", "GET", "/privacy", (r) => r.status === 200],
   ["tick refuses a call with no secret", "POST", "/api/tick", (r) => r.status === 401],
   ["tick refuses a wrong secret", "POST", "/api/tick", (r) => r.status === 401, { authorization: "Bearer not-the-secret" }],
   ["upload refuses an empty form", "POST", "/api/upload", (r) => r.status === 400 || r.status === 401, {}, new FormData()],

@@ -22,6 +22,7 @@ export default function Home() {
   return (
     <main>
       <h1>Upload guest list</h1>
+      <p>Basil &amp; Brass Headcount emails your guests, reads their replies and sends you the final headcount. <a href="/privacy">Privacy policy</a></p>
       <p><a href="/dashboard">Open the dashboard</a> to see all your events.</p>
       <p><a href="/BasilBrass_Input_Template.xlsx" download>Download the input template (.xlsx)</a>: fill in the Guests and Event sheets, then upload it here.</p>
       <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
