@@ -1,41 +1,19 @@
-import type { CSSProperties, ReactNode } from "react";
 import { getDeps } from "@/lib/deps";
 import { asGuestFilter, attentionItems, eventRow, filterCounts, GUEST_FILTERS, guestRows, type Attention } from "@/lib/dashboard/summary";
 import { isEventId } from "@/lib/ids";
 import { allocationMode } from "@/lib/allocate/allocate";
 import { finalPreview } from "@/lib/dashboard/finalPreview";
 import { MisreadButton } from "./MisreadButton";
+import { C, card, h2, pct, pill, Shell, time } from "./ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · Basil & Brass Headcount" };
 
-const C = { ink: "#1C2321", muted: "#5B6460", body: "#3F4744", line: "#E4E1D8", soft: "#EEEBE3", bg: "#F6F5F0", brand: "#2F5D50", brandSoft: "#E2EFE9" };
-const card: CSSProperties = { background: "#fff", border: `1px solid ${C.line}`, borderRadius: 14, padding: 20 };
-const h2: CSSProperties = { margin: 0, fontSize: 20, fontWeight: 600 };
-const pill = (bg: string, fg: string): CSSProperties => ({ display: "inline-block", padding: "3px 10px", borderRadius: 99, fontSize: 12, fontWeight: 600, background: bg, color: fg });
 const ATT: Record<Attention["kind"], { label: string; bg: string; fg: string }> = {
   escalation: { label: "Escalation", bg: "#FBE9D9", fg: "#8A3B12" },
   delivery: { label: "Email not delivered", bg: "#FFF1CC", fg: "#6B4A00" },
   unmatched: { label: "Unmatched reply", bg: "#E6EEF6", fg: "#2B5C8A" },
 };
-const time = (d: Date) => d.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
-const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
-
-/** Breaks out of the narrow root layout so the dashboard can use the full width. */
-function Shell({ children }: { children: ReactNode }) {
-  return (
-    <div style={{ position: "relative", left: "50%", transform: "translateX(-50%)", width: "min(1240px, calc(100vw - 32px))", color: C.ink, lineHeight: 1.5 }}>
-      <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 24px", paddingBottom: 16, borderBottom: `1px solid ${C.line}`, marginBottom: 24 }}>
-        <b style={{ fontSize: 18 }}>Basil &amp; Brass <span style={{ fontWeight: 400, color: C.muted, fontSize: 14 }}>Headcount dashboard</span></b>
-        <nav style={{ display: "flex", gap: 16, flexWrap: "wrap", marginLeft: "auto", alignItems: "center" }}>
-          <a href="/" style={{ color: C.brand }}>Upload guest list</a>
-          <a href="/rules" style={{ color: C.brand }}>Reader rules</a>
-        </nav>
-      </header>
-      {children}
-    </div>
-  );
-}
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ event?: string; show?: string }> }) {
   const sp = await searchParams;
@@ -68,7 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ];
 
   return (
-    <Shell>
+    <Shell tab="events">
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginBottom: 20 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 32 }}>Events</h1>
@@ -182,7 +160,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               </table>
             </div>
           )}
-          <p style={{ margin: 0, padding: "12px 20px", fontSize: 13, color: C.muted, borderTop: `1px solid ${C.soft}` }}>Misreads you mark are used by <a href="/rules">Reader rules → Find misreads</a> to suggest better reading rules. Marking one needs the host passcode.</p>
+          <p style={{ margin: 0, padding: "12px 20px", fontSize: 13, color: C.muted, borderTop: `1px solid ${C.soft}` }}>Misreads you mark are used by <a href="/dashboard/rules">Rules &amp; learning → Find misreads</a> to suggest better reading rules. Marking one needs the host passcode.</p>
         </section>
       )}
       {selected && preview && (

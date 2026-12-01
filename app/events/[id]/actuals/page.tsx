@@ -31,7 +31,7 @@ export default async function ActualsPage({ params }: { params: Promise<{ id: st
           <li key={r.id}>{code.get(r.guest_id)} · {r.reading.attendance} +{r.reading.plus_ones} · &ldquo;{r.reading.evidence}&rdquo; {r.host_marked_wrong ? <b>(marked wrong)</b> : <MarkWrong readingId={r.id} />}</li>
         ))}
       </ul>
-      <p>Misreads flagged: {rep.misreads.length}. <a href="/rules">Go to rules</a></p>
+      <p>Misreads flagged: {rep.misreads.length}. <a href="/dashboard/rules">Go to Rules &amp; learning</a></p>
     </main>
   );
 }
