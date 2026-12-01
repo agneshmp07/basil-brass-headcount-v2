@@ -1,5 +1,5 @@
 /** One job: turn stored events, guests, messages and final results into the numbers the host dashboard shows. Pure. */
-import type { Event, FinalResult, Guest, Message } from "../types";
+import type { Event, FinalResult, Guest, Message, StoredReading } from "../types";
 import { baseKey } from "../email/failureAlert";
 
 export interface EventRow {
@@ -41,3 +41,40 @@ export function attentionItems(e: Event, messages: Message[]): Attention[] {
     items.push({ kind: "unmatched", eventId: e.id, code: e.event_code, title: m.subject || "(no subject)", detail: "Reply from an address not on the guest list. Stored, not counted." });
   return items;
 }
+
+export type GuestFilter = "all" | "coming" | "waiting" | "out";
+export const GUEST_FILTERS: { id: GuestFilter; label: string; states: Guest["state"][] | null }[] = [
+  { id: "all", label: "All", states: null },
+  { id: "coming", label: "Coming", states: ["YES"] },
+  { id: "waiting", label: "Waiting", states: ["PENDING", "INVITED", "AWAITING", "UNCLEAR", "CLARIFY_SENT"] },
+  { id: "out", label: "Not coming", states: ["NO", "OPT_OUT"] },
+];
+export const asGuestFilter = (s: string | undefined): GuestFilter => (GUEST_FILTERS.some((f) => f.id === s) ? (s as GuestFilter) : "all");
+
+const STATE_LABEL: Record<Guest["state"], string> = {
+  PENDING: "Not invited yet", INVITED: "No reply", AWAITING: "No reply", YES: "Coming", NO: "Not coming",
+  UNCLEAR: "Unclear", CLARIFY_SENT: "Asked again", OPT_OUT: "Stopped emails",
+};
+export interface GuestRow {
+  id: string; code: string; name: string; vip: boolean; state: Guest["state"]; stateLabel: string; party: string; dietary: string;
+  reminders: number; readingId: string | null; evidence: string | null; markedWrong: boolean;
+}
+
+/** Guest rows for one event, filtered, each with its latest reply reading (what the reader understood). */
+export function guestRows(guests: Guest[], readings: StoredReading[], filter: GuestFilter): GuestRow[] {
+  const latest = new Map<string, StoredReading>();
+  for (const r of readings) { const cur = latest.get(r.guest_id); if (!cur || +r.created_at > +cur.created_at) latest.set(r.guest_id, r); }
+  const states = GUEST_FILTERS.find((f) => f.id === filter)!.states;
+  return guests.filter((g) => !states || states.includes(g.state)).map((g) => {
+    const r = latest.get(g.id) ?? null;
+    return {
+      id: g.id, code: g.guest_code, name: g.name, vip: g.vip, state: g.state, stateLabel: STATE_LABEL[g.state],
+      party: g.state === "YES" ? String(1 + g.plus_ones) : "—",
+      dietary: [...g.dietary, ...g.plus_one_dietary].join(", ") || "—",
+      reminders: g.reminders_sent, readingId: r?.id ?? null, evidence: r?.reading.evidence || null, markedWrong: !!r?.host_marked_wrong,
+    };
+  });
+}
+
+export const filterCounts = (guests: Guest[]) =>
+  Object.fromEntries(GUEST_FILTERS.map((f) => [f.id, f.states ? guests.filter((g) => f.states!.includes(g.state)).length : guests.length])) as Record<GuestFilter, number>;

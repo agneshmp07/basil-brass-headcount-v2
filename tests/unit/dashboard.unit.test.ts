@@ -1,7 +1,7 @@
 /** UNIT: dashboard numbers and attention items. */
 import { describe, expect, it } from "vitest";
-import { attentionItems, eventRow } from "@/lib/dashboard/summary";
-import type { Event, FinalResult, Guest, Message } from "@/lib/types";
+import { asGuestFilter, attentionItems, eventRow, filterCounts, guestRows } from "@/lib/dashboard/summary";
+import type { Event, FinalResult, Guest, Message, StoredReading } from "@/lib/types";
 
 const ev = (closed = false) => ({ id: "e1", event_code: "EV-01", name: "Dinner", venue_capacity: 10, closes_at: new Date(), closed_at: closed ? new Date() : null } as Event);
 const g = (state: Guest["state"], plus_ones = 0) => ({ state, plus_ones } as Guest);
@@ -34,5 +34,30 @@ describe("attentionItems", () => {
     expect(items.map((i) => i.kind)).toEqual(["escalation", "delivery", "unmatched"]);
     expect(items[0].title).toBe("VIP G006 never replied");
     expect(items[1].detail).toContain("Failed 2 times");
+  });
+});
+
+describe("guestRows (filters + misread)", () => {
+  const G = (id: string, state: Guest["state"], extra: Partial<Guest> = {}) =>
+    ({ id, guest_code: id, name: id, vip: false, state, plus_ones: 0, dietary: [], plus_one_dietary: [], reminders_sent: 0, ...extra } as Guest);
+  const guests = [G("G1", "YES", { plus_ones: 1, dietary: ["vegetarian"], plus_one_dietary: ["vegan"] }), G("G2", "CLARIFY_SENT"), G("G3", "INVITED"), G("G4", "NO"), G("G5", "OPT_OUT")];
+  const rd = (id: string, guest_id: string, at: number, evidence: string, wrong = false) =>
+    ({ id, guest_id, created_at: new Date(at), host_marked_wrong: wrong, reading: { evidence } } as unknown as StoredReading);
+  const readings = [rd("r1", "G1", 1, "old reply"), rd("r2", "G1", 2, "Yes, +1", true), rd("r3", "G4", 1, "can't make it")];
+
+  it("each filter shows the right guests; counts match", () => {
+    expect(guestRows(guests, readings, "coming").map((g) => g.id)).toEqual(["G1"]);
+    expect(guestRows(guests, readings, "waiting").map((g) => g.id)).toEqual(["G2", "G3"]);
+    expect(guestRows(guests, readings, "out").map((g) => g.id)).toEqual(["G4", "G5"]);
+    expect(filterCounts(guests)).toEqual({ all: 5, coming: 1, waiting: 2, out: 2 });
+  });
+  it("uses the latest reading per guest, carries its misread flag; no reply -> no button", () => {
+    const [g1, , g3] = guestRows(guests, readings, "all");
+    expect(g1).toMatchObject({ readingId: "r2", evidence: "Yes, +1", markedWrong: true, party: "2", dietary: "vegetarian, vegan" });
+    expect(g3).toMatchObject({ readingId: null, party: "—" });
+  });
+  it("edge: unknown filter in the URL falls back to all", () => {
+    expect(asGuestFilter("nonsense")).toBe("all");
+    expect(asGuestFilter(undefined)).toBe("all");
   });
 });
