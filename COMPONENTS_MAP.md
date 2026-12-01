@@ -102,7 +102,7 @@ The loop changes only how replies are **read**. Counting, capacity and seat orde
 | 2 | Roster parser | App | Input | Reads the `Guests` and `Event` sheets, normalises headers and VIP values | `lib/roster/parse.ts` |
 | 3 | File validator | App | Input | Collects every error; if any, emails the host and sends nothing to guests | `lib/roster/validate.ts` |
 | 4 | File-error email | Host | Input | Lists what is wrong | `lib/email/templates.ts#fileError` |
-| 5 | Scheduler (tick) | App | Context | Every minute: due invites, reminders, clarifications, window close; retries close emails that failed (up to 24 h) | `app/api/tick/route.ts`, `lib/scheduler/tick.ts` |
+| 5 | Scheduler (tick) | App | Context | Every minute: due invites, reminders, clarifications, window close; retries any email that failed (clarifications too; close emails up to 24 h after close) | `app/api/tick/route.ts`, `lib/scheduler/tick.ts` |
 | 5a | External cron | cron-job.org | Trigger | Calls `POST /api/tick` every minute with `Authorization: Bearer CRON_SECRET` (Vercel Hobby allows only daily crons). Unauthorised calls get 401. | cron-job.org job (outside the repo) |
 | 6 | Contact rules | App | Context | `canEmail(guest, kind)`: do-not-contact, ≤2 reminders, ≤1 clarification, before close | `lib/rules/contact.ts` |
 | 7 | Outbound sender | Email | Context | Re-checks `canEmail` at send time; sends only to this event's guests and host; `[EV-ID]` subject; Reply-To token | `lib/email/send.ts`, `lib/email/provider.ts`; sends via `lib/email/smtp.ts` (host's Google Workspace account) |
@@ -114,6 +114,7 @@ The loop changes only how replies are **read**. Counting, capacity and seat orde
 | 13 | Seat allocator | App | Processing | Pure function: VIPs first, reply order, first-fit, capacity assert | `lib/allocate/allocate.ts` |
 | 14 | Waitlist notice | Guests | Processing | Clear "no seat yet" email to guests who did not fit | `lib/email/templates.ts#waitlist` |
 | 15 | ESCALATION email 🟧 | Host | Processing | One per VIP with no reply: `[EV-01] ESCALATION [G004]`. The VIP is not counted; the host decides what to do | `lib/email/templates.ts#escalation` |
+| 15a | Delivery-problem email 🟧 | Host | Processing | When an email still fails after a retry: `[EV-01] Email delivery problem` listing each one and whether it was delivered later; at most one per event per hour | `lib/email/failureAlert.ts`, `lib/email/templates.ts#sendFailure` |
 | 16 | **Final headcount email** | Host | **Output** | The only output. `[EV-01] Final headcount`: one `G001 \| ATTENDING \| 2` line per guest in sheet order, total including plus-ones, dietary counts for attending people, notes for late or still-unclear replies | `lib/report/finalReport.ts`, sent by `lib/close/closeEvent.ts` |
 | 17 | Actuals form | Host | Feedback | Enter who actually came; mark replies the AI misread | `app/events/[id]/actuals/page.tsx`, `app/api/readings/[id]/mark-wrong/route.ts` (v2) |
 | 18 | Accuracy report | App | Feedback | Predicted vs actual, misreads flagged by the host | `lib/feedback/accuracy.ts` (v2) |
@@ -215,6 +216,7 @@ scripts/simulate-event.ts
 | Rule | Enforced by | Test |
 |---|---|---|
 | Email only this event's guests and host | The sender rejects any other recipient | `send.test.ts` rejects other recipients |
+| Event page never opens by event code (no passcode; only the random link the host gets on upload) | `app/events/[id]/page.tsx` + `lib/ids.ts` | TC-049 |
 | Bad file sends nothing | `validate.ts` runs before any guest is created | `roster.test.ts`: guest message count = 0 |
 | ≤ 2 reminders, unreplied only | `contact.ts` + idempotency key | `contact.test.ts` over a fake clock |
 | Declined or opted out are never emailed | `contact.ts` re-checked inside `send.ts` | Reply "no", then advance the clock: zero sends |

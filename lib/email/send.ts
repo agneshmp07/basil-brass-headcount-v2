@@ -54,7 +54,8 @@ async function deliver(
     return { sent: true, message: { ...claimed, status: "sent", sent_at } };
   } catch (err) {
     // release the key so the next tick can retry; keep the row for audit
-    await deps.store.updateMessage(claimed.id, { status: "failed", idempotency_key: `${key}:failed:${claimed.id}` });
+    // sent_at on a failed row = when the attempt was made (used to report failures to the host once)
+    await deps.store.updateMessage(claimed.id, { status: "failed", sent_at: deps.clock.now(), idempotency_key: `${key}:failed:${claimed.id}` });
     return { sent: false, reason: `provider_error: ${(err as Error).message}` };
   }
 }

@@ -29,6 +29,30 @@ Testing found two real bugs, now fixed (details in [exploratory-charter.md](expl
 1. **Resend reply webhook crashed on every genuine reply** (`svix` 2.x `verify()` no longer returns the payload). Fixed in `app/api/inbound/resend/route.ts`.
 2. **An email outage at window close lost the Final headcount email for good**, plus any waitlist and escalation emails. Fixed: `lib/close/closeEvent.ts` + `lib/scheduler/tick.ts` retry failed close emails for 24 hours.
 
+## How the test cases are designed
+
+| Technique | What it means here | Example |
+|---|---|---|
+| Equivalence classes | Split inputs into groups the app should treat the same; test one of each | VIP spellings that mean yes / no / unclear |
+| Boundary values | Test exactly on, just below and just above every limit | capacity 0 / 1; window 120 / 121 min; reminder at gap − 1 min / at gap |
+| Error guessing | Inputs a real host is likely to get wrong | CSV renamed to .xlsx, duplicate email in another case, blank row |
+| Requirement-based (Given/When/Then) | One test per hard rule HR-1…HR-12 and per output | HR-8 VIP first; the Final headcount email text |
+| State transitions | A guest's state as replies arrive | unclear → clarification → yes; yes → no → yes; opt-out after yes |
+| Fault injection | Make a dependency fail on purpose | email outage at invite time and at window close |
+| Property-based / random | Generate hundreds of random inputs and check rules always hold | random event histories, random sheets, random model output |
+
+## Test sheets (the Excel files the tests upload)
+
+All 38 guest-list sheets are exported as real files in [`sheets/`](sheets/), with a catalogue in
+`sheets/00-test-sheets-catalogue.xlsx` (what each sheet tests, the design technique, the expected result, and the actual
+result from the real validator). Regenerate them with `npx tsx scripts/export-test-sheets.ts`.
+
+- **S01–S13 valid:** typical list, the official template, 1 guest, capacity 1, window 120/121, decimals, blank row, no name, blank event name, every VIP spelling, odd header case, 2,000 guests.
+- **S20–S37 invalid:** missing sheet, no guests, missing guest email, no host email, many bad values, capacity 0/−3/10.5/text/blank, gap 0/text, duplicate email in another case, unclear VIP values, several errors at once, two event rows, CSV renamed to .xlsx, 2,000 rows of errors.
+- **S40–S46 scenarios:** valid lists used to run a whole event: capacity with plus-ones, VIP first, silent VIPs, the final email, the same person in two events, the 60-guest end-to-end event.
+
+The exploratory suite also generates hundreds of random sheets on every run; those are not saved.
+
 ## 1. Unit tests: one function at a time
 
 **Where:** `tests/unit/edge-cases.unit.test.ts`, plus `allocate`, `applyReading`, `contact`, `reader`, `report.golden`, `roster`, `send`, `template` in `tests/`.

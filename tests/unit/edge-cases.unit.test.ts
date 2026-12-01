@@ -28,12 +28,14 @@ describe("validateRoster boundaries", () => {
   it.each([[0], [-3], ["10.5"], ["ten"], [""]])("edge: capacity %j is rejected", (c) =>
     expect(errorsOf({ capacity: c })).toContain("Venue capacity must be a whole number above 0."));
   it.each([[0], [-1], ["x"], [""]])("edge: reminder gap %j is rejected", (g) =>
-    expect(errorsOf({ gap: g })).toContain("Reminder gap must be a positive number of minutes."));
-  it("edge: fractional minutes are allowed for gap and window", () => expect(validate({ gap: 0.5, window: 1.5 }).ok).toBe(true));
-  it("edge: a 120-minute window gives no warning; 121 warns but is still valid", () => {
-    const a = validate({ window: 120 }), b = validate({ window: 121 });
-    expect(a.ok && a.warnings).toEqual([]);
-    expect(b.ok && b.warnings).toEqual(["The RSVP window is longer than 2 hours (121 minutes)."]);
+    expect(errorsOf({ gap: g })).toContain("Reminder gap must be a whole number of minutes above 0."));
+  it("edge: fractional minutes are rejected (minutes are stored as whole numbers)", () => {
+    expect(errorsOf({ gap: 0.5 })).toContain("Reminder gap must be a whole number of minutes above 0.");
+    expect(errorsOf({ window: 1.5 })).toContain("RSVP window must be a whole number of minutes above 0.");
+  });
+  it("edge: a 120-minute window is accepted; 121 is rejected (final headcount must arrive within two hours)", () => {
+    expect(validate({ window: 120 }).ok).toBe(true);
+    expect(errorsOf({ window: 121 })).toEqual(["The RSVP window must be 120 minutes or less (it is 121), so the final headcount reaches you within two hours."]);
   });
   it("edge: duplicate emails are caught regardless of letter case", () => {
     expect(errorsOf({ guestRows: [["G001", "A", "Same@Example.com", "no"], ["G002", "B", "same@example.com", "no"]] })).toContain("Email Same@Example.com appears twice.");
@@ -45,9 +47,10 @@ describe("validateRoster boundaries", () => {
   it("edge: a single guest is a valid list", () => expect(validate({ guests: 1 }).ok).toBe(true));
   it("edge: missing guest name is allowed (only id, email, vip are required)", () =>
     expect(validate({ guestRows: [["G001", "", "a@example.com", "no"]] }).ok).toBe(true));
-  it("edge: event name falls back to the event id", () => {
+  it("edge: a blank event name is rejected and the host is told (guests would otherwise see a bare event ID)", () => {
     const v = validate({ eventRows: [["EV-09", "", 5, "host@example.com", 10, 60]] });
-    expect(v.ok && v.event.name).toBe("EV-09");
+    expect(v.ok === false && v.errors).toEqual(["The event has no event name."]);
+    expect(v.ok === false && v.hostEmail).toBe("host@example.com");
   });
 });
 

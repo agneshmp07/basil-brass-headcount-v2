@@ -1,4 +1,5 @@
 import { getDeps } from "@/lib/deps";
+import { isEventId } from "@/lib/ids";
 import { accuracyReport } from "@/lib/feedback/accuracy";
 import { ActualsForm, MarkWrong } from "./ActualsForm";
 
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function ActualsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { store } = await getDeps();
-  const event = (await store.getEvent(id)) ?? (await store.getEventByCode(id));
+  const event = isEventId(id) ? await store.getEvent(id) : null; // random id only, never the event code (see events/[id]/page.tsx)
   if (!event) return <main><h1>Event not found</h1></main>;
   const [guests, finals, actuals, readings] = await Promise.all([
     store.listGuests(event.id), store.listFinalResults(event.id), store.listActuals(event.id), store.listReadings({ eventId: event.id }),

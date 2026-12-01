@@ -13,7 +13,7 @@ version: 1
 |---|---|
 | FR-1 | Host uploads one .xlsx (`Guests`, `Event` sheets) behind `ADMIN_PASSCODE`. |
 | FR-2 | Validate, collecting all errors (BUILD_PROMPT §4). Errors → host email; no valid host → shown on page. |
-| FR-3 | Valid file: create event, `t0=now`, `closes_at=t0+window`, queue one invite per guest. Warn if window > 120 min. |
+| FR-3 | Valid file: create event, `t0=now`, `closes_at=t0+window`, queue one invite per guest. Reject if window > 120 min (the final headcount must reach the host within two hours); event name is required; minutes are whole numbers. |
 | FR-4 | Reminders at `t0+gap`, `t0+2·gap`, unreplied only, before close; max 2. |
 | FR-5 | Inbound replies matched by `rsvp+{token}@` (fallback In-Reply-To); unmatched stored, host told; auto-replies ignored. |
 | FR-6 | LLM reads each reply → `ReplyReading` (zod-checked). Invalid/conf<0.7/hedge words → unclear. |

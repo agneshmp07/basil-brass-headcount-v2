@@ -39,3 +39,18 @@ export const unmatchedNotice = (from: string, subject: string): Rendered => ({
   subject: `Unmatched reply received`,
   body: `We received a reply we couldn't match to any guest.\n\nFrom: ${from}\nSubject: ${subject}\n\nIt has been stored but not counted. Please check it manually.`,
 });
+
+export interface FailedSend { kind: string; to: string; attempts: number; delivered: boolean }
+const KIND_LABEL: Record<string, string> = {
+  invite: "Invitation", reminder: "Reminder", clarification: "Clarification", waitlist: "Waitlist notice",
+  final: "Final headcount", escalation: "Escalation", unmatched_notice: "Unmatched-reply notice",
+};
+export const sendFailure = (e: Event, failed: FailedSend[]): Rendered => {
+  const pending = failed.filter((f) => !f.delivered);
+  return {
+    subject: `Email delivery problem`,
+    body: `Some emails for ${e.name} failed to send, even after retrying:\n\n${failed.map((f) => `- ${KIND_LABEL[f.kind] ?? f.kind} to ${f.to}: failed ${f.attempts} times, ${f.delivered ? "delivered on a later retry" : "still not delivered"}`).join("\n")}\n\n${pending.length
+      ? `We keep retrying automatically every minute${e.closed_at ? " for 24 hours after the RSVP window closed" : " until the RSVP window closes"}. If this continues, please check the email account or contact these guests directly.`
+      : "Everything has now been delivered; no action is needed."}`,
+  };
+};

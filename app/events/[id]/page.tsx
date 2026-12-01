@@ -1,11 +1,14 @@
 import { getDeps } from "@/lib/deps";
+import { isEventId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { store } = await getDeps();
-  const event = (await store.getEvent(id)) ?? (await store.getEventByCode(id));
+  // Only the event's random id (the link the host gets after upload) opens this page. The event code (EV-01) is in every
+  // guest email subject, so looking events up by code would let a guest see the whole guest list.
+  const event = isEventId(id) ? await store.getEvent(id) : null;
   if (!event) return <main><h1>Event not found</h1></main>;
   const [guests, messages, results] = await Promise.all([store.listGuests(event.id), store.listMessages({ eventId: event.id }), store.listFinalResults(event.id)]);
   const byGuest = new Map(results.map((r) => [r.guest_id, r]));

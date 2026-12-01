@@ -52,7 +52,7 @@ describe("validate", () => {
     expect(r.errors).toEqual(expect.arrayContaining([
       "The event has no event ID.",
       "Venue capacity must be a whole number above 0.",
-      "RSVP window must be a positive number of minutes.",
+      "RSVP window must be a whole number of minutes above 0.",
       'Guest G004 has an invalid email: "abc@".',
       'Guest G010 has an unclear VIP value: "maybe".',
       "Guest ID G001 appears twice.",
@@ -62,7 +62,7 @@ describe("validate", () => {
   it("reminder gap error", () => {
     const e = [...ev]; e[4] = "0";
     const r = validateRoster(parseWorkbook(book([["guest_id", "name", "email", "vip"], ["G1", "A", "a@x.com", ""]], [EH, e])));
-    expect(r.ok === false && r.errors).toEqual(["Reminder gap must be a positive number of minutes."]);
+    expect(r.ok === false && r.errors).toEqual(["Reminder gap must be a whole number of minutes above 0."]);
   });
   it("invalid host and guest with no id", () => {
     const e = [...ev]; e[3] = "nope";
@@ -87,10 +87,10 @@ describe("validate", () => {
     for (const f of ["FALSE", "N", "no", "0", ""]) expect(parseVip(f)).toBe(false);
     expect(parseVip("maybe")).toBeNull();
   });
-  it("warns when window > 120", () => {
+  it("rejects a window over 120 minutes; 120 is allowed", () => {
     const e = [...ev]; e[5] = "180";
     const r = validateRoster(parseWorkbook(book([["guest_id", "name", "email", "vip"], ["G1", "A", "a@x.com", ""]], [EH, e])));
-    expect(r.ok && r.warnings).toEqual(["The RSVP window is longer than 2 hours (180 minutes)."]);
+    expect(r.ok === false && r.errors).toEqual(["The RSVP window must be 120 minutes or less (it is 180), so the final headcount reaches you within two hours."]);
     e[5] = "120";
     const r2 = validateRoster(parseWorkbook(book([["guest_id", "name", "email", "vip"], ["G1", "A", "a@x.com", ""]], [EH, e])));
     expect(r2.ok && r2.warnings).toEqual([]);

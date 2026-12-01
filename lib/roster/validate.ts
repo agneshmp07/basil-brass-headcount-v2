@@ -18,7 +18,10 @@ export function parseVip(v: string): boolean | null {
   return null;
 }
 
-const posNum = (s: string) => { const n = Number(s); return s !== "" && Number.isFinite(n) && n > 0 ? n : null; };
+/** The owner needs the final headcount within two hours of upload, so longer RSVP windows are rejected. */
+export const MAX_WINDOW_MINUTES = 120;
+/** Whole minutes above 0 (the database stores minutes as integers). */
+const posInt = (s: string) => (/^\d+$/.test(s.trim()) && Number(s) > 0 ? Number(s) : null);
 
 export function validateRoster(p: ParsedWorkbook): RosterValidation {
   const errors: string[] = [];
@@ -36,18 +39,19 @@ export function validateRoster(p: ParsedWorkbook): RosterValidation {
       const e = p.event;
       const before = errors.length;
       if (!e.event_id) errors.push("The event has no event ID.");
+      if (!e.event_name) errors.push("The event has no event name.");
       if (!e.host_email) errors.push("The event has no host email.");
       else if (!isEmail(e.host_email)) errors.push(`The event has an invalid host email: "${e.host_email}".`);
       else hostEmail = e.host_email;
       const cap = Number(e.venue_capacity);
       if (!/^\d+$/.test(e.venue_capacity) || cap < 1) errors.push("Venue capacity must be a whole number above 0.");
-      const gap = posNum(e.reminder_gap_minutes);
-      if (gap === null) errors.push("Reminder gap must be a positive number of minutes.");
-      const win = posNum(e.rsvp_window_minutes);
-      if (win === null) errors.push("RSVP window must be a positive number of minutes.");
-      if (win !== null && win > 120) warnings.push(`The RSVP window is longer than 2 hours (${win} minutes).`);
+      const gap = posInt(e.reminder_gap_minutes);
+      if (gap === null) errors.push("Reminder gap must be a whole number of minutes above 0.");
+      const win = posInt(e.rsvp_window_minutes);
+      if (win === null) errors.push("RSVP window must be a whole number of minutes above 0.");
+      else if (win > MAX_WINDOW_MINUTES) errors.push(`The RSVP window must be ${MAX_WINDOW_MINUTES} minutes or less (it is ${win}), so the final headcount reaches you within two hours.`);
       if (errors.length === before) {
-        ev = { event_code: e.event_id, name: e.event_name || e.event_id, venue_capacity: cap, host_email: e.host_email, reminder_gap_minutes: gap!, rsvp_window_minutes: win! };
+        ev = { event_code: e.event_id, name: e.event_name, venue_capacity: cap, host_email: e.host_email, reminder_gap_minutes: gap!, rsvp_window_minutes: win! };
       }
     }
   }

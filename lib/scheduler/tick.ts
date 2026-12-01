@@ -1,5 +1,7 @@
-import { closeEvent, needsCloseRetry, sendCloseEmails } from "../close/closeEvent";
+import { CLOSE_EMAIL_RETRY_MS, closeEvent, needsCloseRetry, sendCloseEmails } from "../close/closeEvent";
+import { alertHostOfFailures } from "../email/failureAlert";
 import { sendToGuest, type SendDeps } from "../email/send";
+import { cleanReply } from "../reader/clean";
 import * as T from "../email/templates";
 import { canEmail } from "../rules/contact";
 
@@ -29,13 +31,23 @@ export async function tick(deps: SendDeps): Promise<TickResult> {
             if (r.sent) out.reminders++;
           }
         }
+        // Retry a clarification whose first send failed (it is normally sent straight away when the unclear reply arrives).
+        if (g.state === "UNCLEAR" && canEmail(ev, g, "clarification", deps.clock.now()).ok) {
+          const replies = (await deps.store.listMessages({ guestId: g.id, direction: "in" })).filter((m) => m.kind === "reply" && !m.late);
+          const text = cleanReply(replies.sort((a, b) => +a.sent_at! - +b.sent_at!).at(-1)?.body ?? "");
+          const r = await sendToGuest(deps, ev.id, g.id, "clarification", `${g.id}:clarification`, (e, gg) => T.clarification(e, gg, text));
+          if (r.sent || r.reason === "duplicate") await deps.store.updateGuest(g.id, { clarification_sent: true, state: "CLARIFY_SENT" });
+        }
       }
     }
     if (deps.clock.now() >= ev.closes_at && (await closeEvent(deps, ev.id)).closed) out.closed++;
   }
-  // Retry close emails (final headcount, waitlist, escalations) that failed during a provider outage at close.
   for (const ev of await deps.store.listEvents()) {
+    if (ev.closed_at && +deps.clock.now() - +ev.closed_at > CLOSE_EMAIL_RETRY_MS) continue;
+    // Retry close emails (final headcount, waitlist, escalations) that failed during a provider outage at close.
     if (ev.closed_at && (await needsCloseRetry(deps, ev.id, ev.closed_at))) await sendCloseEmails(deps, ev.id);
+    // Emails still undelivered after a retry: tell the host (at most once an hour per event).
+    await alertHostOfFailures(deps, (await deps.store.getEvent(ev.id))!);
   }
   return out;
 }

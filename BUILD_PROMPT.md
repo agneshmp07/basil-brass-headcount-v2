@@ -73,7 +73,7 @@ Match headers case- and space-insensitively. Trim every cell.
 
 If there is **no valid host email**, show the errors on the upload page instead. There is nobody to email them to.
 
-If valid: create the event, store the guests, set `t0 = now()`, `closes_at = t0 + rsvp_window_minutes`, and queue the invites. **Warn (don't block)** if `rsvp_window_minutes > 120`, since the owner expects the window to close within two hours.
+If valid: create the event, store the guests, set `t0 = now()`, `closes_at = t0 + rsvp_window_minutes`, and queue the invites. **Reject** the file (host is emailed the error) if `rsvp_window_minutes > 120`, since the owner expects the final headcount within two hours (owner decision, 2026-12-01). `event_name` is required, and minutes must be whole numbers.
 
 ## 5. Guest lifecycle (state machine)
 
