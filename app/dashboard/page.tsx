@@ -2,6 +2,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { getDeps } from "@/lib/deps";
 import { asGuestFilter, attentionItems, eventRow, filterCounts, GUEST_FILTERS, guestRows, type Attention } from "@/lib/dashboard/summary";
 import { isEventId } from "@/lib/ids";
+import { allocationMode } from "@/lib/allocate/allocate";
+import { finalPreview } from "@/lib/dashboard/finalPreview";
 import { MisreadButton } from "./MisreadButton";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +55,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const filter = asGuestFilter(sp.show);
   const selGuests = selected ? await store.listGuests(selected.id) : [];
   const selRows = selected ? guestRows(selGuests, await store.listReadings({ eventId: selected.id }), filter) : [];
+  const preview = selected
+    ? finalPreview(selected, selGuests, await store.listFinalResults(selected.id), await store.listMessages({ eventId: selected.id }), allocationMode())
+    : null;
   const counts = filterCounts(selGuests);
 
   const stats: [string, string, string][] = [
@@ -178,6 +183,23 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </div>
           )}
           <p style={{ margin: 0, padding: "12px 20px", fontSize: 13, color: C.muted, borderTop: `1px solid ${C.soft}` }}>Misreads you mark are used by <a href="/rules">Reader rules → Find misreads</a> to suggest better reading rules. Marking one needs the host passcode.</p>
+        </section>
+      )}
+      {selected && preview && (
+        <section aria-labelledby="fin-h" style={{ ...card, marginTop: 24 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+            <h2 id="fin-h" style={h2}>Final headcount email</h2>
+            <span style={preview.mode === "sent" ? pill(C.brandSoft, "#1F4238") : preview.mode === "not_sent_yet" ? pill("#FFF1CC", "#6B4A00") : pill(C.soft, C.body)}>
+              {preview.mode === "sent" ? `Sent ${time(preview.sentAt!)}` : preview.mode === "not_sent_yet" ? "Window closed, email not delivered yet (retrying)" : "Preview: if the window closed now"}
+            </span>
+          </div>
+          <p style={{ margin: "4px 0 12px", fontSize: 13, color: C.muted }}>
+            {preview.mode === "preview" ? `Goes to you when the RSVP window closes. Seats are allocated from the replies so far, exactly as at close; guests who haven't replied count as NO_REPLY.` : `Exactly what was ${preview.mode === "sent" ? "sent to" : "prepared for"} you.`}
+          </p>
+          <div style={{ background: C.bg, border: `1px solid ${C.line}`, borderRadius: 10, padding: 16 }}>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>{preview.subject}</div>
+            <pre style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 13, lineHeight: 1.6 }}>{preview.body}</pre>
+          </div>
         </section>
       )}
     </Shell>
