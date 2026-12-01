@@ -9,8 +9,9 @@ import { MemoryStore } from "./store/memory";
 import { PgStore } from "./store/postgres";
 import type { Store } from "./store/types";
 import { SupabaseStore } from "./store/supabase";
+import { GmailInbox, type Inbox } from "./inbox/gmailInbox";
 
-export type AppDeps = SendDeps & { reader: Reader };
+export type AppDeps = SendDeps & { reader: Reader; inbox?: Inbox };
 
 // Local-dev singletons so state survives across requests in one server process.
 let memStore: MemoryStore | undefined;
@@ -27,5 +28,14 @@ export async function getDeps(): Promise<AppDeps> {
     store, provider, clock: systemClock, reader: readReply,
     fromEmail: process.env.FROM_EMAIL ?? "headcount@example.com",
     inboundDomain: process.env.INBOUND_DOMAIN ?? "inbound.example.com",
+    // REPLY_MAILBOX (the host's Gmail) = guests reply to it and the app reads replies from it (lib/inbox).
+    replyMailbox: process.env.REPLY_MAILBOX || undefined,
+    inbox: gmailInbox(),
   };
+}
+
+function gmailInbox(): Inbox | undefined {
+  const { REPLY_MAILBOX, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN } = process.env;
+  if (!REPLY_MAILBOX || !GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REFRESH_TOKEN) return undefined;
+  return new GmailInbox(REPLY_MAILBOX, { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET, refreshToken: GOOGLE_REFRESH_TOKEN });
 }

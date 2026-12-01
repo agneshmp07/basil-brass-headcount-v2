@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { messageIdDomain, replyAddress } from "./replyAddress";
 import type { Clock } from "../clock";
 import { canEmail } from "../rules/contact";
 import type { Store } from "../store/types";
@@ -6,7 +7,7 @@ import type { Event, Guest, GuestMessageKind, HostMessageKind, Message } from ".
 import type { EmailProvider } from "./provider";
 import type { Rendered } from "./templates";
 
-export interface SendDeps { store: Store; provider: EmailProvider; clock: Clock; fromEmail: string; inboundDomain: string }
+export interface SendDeps { store: Store; provider: EmailProvider; clock: Clock; fromEmail: string; inboundDomain: string; replyMailbox?: string }
 export type SendResult = { sent: true; message: Message } | { sent: false; reason: string };
 
 export function withPrefix(eventCode: string | null, subject: string): string {
@@ -26,7 +27,7 @@ export async function sendToGuest(
   const d = canEmail(event, guest, kind, now);
   if (!d.ok) return { sent: false, reason: d.reason };
   const r = render(event, guest);
-  return deliver(deps, event, guest.id, guest.email, kind, idempotencyKey, r, `rsvp+${guest.reply_token}@${deps.inboundDomain}`);
+  return deliver(deps, event, guest.id, guest.email, kind, idempotencyKey, r, replyAddress(deps, guest.reply_token));
 }
 
 /** The ONLY way the host is emailed. Recipient is always the event's host_email (or, for file errors, the validated host). */
@@ -41,7 +42,7 @@ async function deliver(
   deps: SendDeps, event: Event | null, guestId: string | null, to: string, kind: Message["kind"], key: string, r: Rendered, replyTo?: string, eventCode?: string | null,
 ): Promise<SendResult> {
   const subject = withPrefix(event?.event_code ?? eventCode ?? null, r.subject);
-  const messageId = `<${randomUUID()}@${deps.inboundDomain}>`;
+  const messageId = `<${randomUUID()}@${messageIdDomain(deps)}>`;
   const claimed = await deps.store.claimMessage({
     event_id: event?.id ?? null, guest_id: guestId, direction: "out", kind, to_email: to, subject, body: r.body,
     provider_id: messageId, idempotency_key: key, status: "queued", sent_at: null, matched: true, late: false, in_reply_to: null,

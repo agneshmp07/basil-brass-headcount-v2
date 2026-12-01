@@ -5,7 +5,7 @@ import type { EmailProvider, OutboundEmail } from "./provider";
  * SMTP sender (Google Workspace / Gmail: smtp.gmail.com:465).
  * Signs in with Google OAuth when GOOGLE_REFRESH_TOKEN is set (see scripts/google-oauth.mjs), else with SMTP_PASS (an App Password).
  * Used so mail is sent AS the host's own address, which the domain's SPF/DKIM already authorise.
- * Replies still come back through Resend inbound via the Reply-To rsvp+token@INBOUND_DOMAIN.
+ * Replies go to REPLY_MAILBOX (host+rsvp-token@gmail.com) and are read back by lib/inbox; INBOUND_DOMAIN is the older webhook route.
  */
 export function smtpOptions(env: Record<string, string | undefined> = process.env) {
   const port = Number(env.SMTP_PORT || 465);

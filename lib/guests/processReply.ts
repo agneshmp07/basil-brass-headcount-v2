@@ -1,5 +1,6 @@
 import { applyReading } from "./applyReading";
 import { sendToGuest, sendToHost, type SendDeps } from "../email/send";
+import { tokenFromAddress } from "../email/replyAddress";
 import * as T from "../email/templates";
 import { cleanReply, isAutoReply } from "../reader/clean";
 import type { Reader } from "../reader/readReply";
@@ -11,14 +12,13 @@ export interface InboundMail {
 }
 export interface ProcessResult { matched: boolean; guestId?: string; action: string }
 
-const TOKEN = /rsvp\+([A-Za-z0-9_-]+)@/i;
 
 /** Handles one inbound email: match to a guest, store, read, apply, maybe send the single clarification. Reply text is data only (HR-11). */
 export async function processInbound(deps: SendDeps & { reader: Reader }, mail: InboundMail): Promise<ProcessResult> {
   const { store } = deps;
   let guest: Guest | null = null;
   for (const addr of mail.to) {
-    const t = TOKEN.exec(addr)?.[1];
+    const t = tokenFromAddress(addr);
     if (t && (guest = await store.getGuestByToken(t))) break;
   }
   let hintEventId: string | null = null;
