@@ -23,7 +23,7 @@ never send real email and never call the LLM.
 | Everything (default) | `npm test` | 282 | ✅ all pass; `npm run typecheck` clean |
 
 `npm test` runs every suite except performance (`PERF=1`) and the live LLM reader test (`READER_LIVE=1`, costs money).
-The Postgres contract test runs only when `DATABASE_URL` is set.
+The Postgres contract test runs only when `TEST_DATABASE_URL` points at a separate, disposable database. Tests never use the live `DATABASE_URL` (removed in `vitest.config.ts` and `tests/setup-env.ts`), and the run refuses to start if `TEST_DATABASE_URL` equals the live one.
 
 Testing found two real bugs, now fixed (details in [exploratory-charter.md](exploratory-charter.md)):
 1. **Resend reply webhook crashed on every genuine reply** (`svix` 2.x `verify()` no longer returns the payload). Fixed in `app/api/inbound/resend/route.ts`.

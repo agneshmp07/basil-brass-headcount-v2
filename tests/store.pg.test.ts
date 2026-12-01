@@ -7,8 +7,8 @@ import { PgStore } from "@/lib/store/postgres";
 import type { Store } from "@/lib/store/types";
 import type { Guest } from "@/lib/types";
 
-// Runs only when DATABASE_URL is set (vitest.config.ts excludes it otherwise).
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+// Runs only when TEST_DATABASE_URL is set: a separate, disposable database, never the live one (vitest.config.ts checks).
+const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
 const store = new PgStore(pool);
 const stamp = Date.now();
 const codes = [`EV-T${stamp}`, `EV-T${stamp}b`];
