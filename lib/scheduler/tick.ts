@@ -1,4 +1,4 @@
-import { closeEvent } from "../close/closeEvent";
+import { closeEvent, needsCloseRetry, sendCloseEmails } from "../close/closeEvent";
 import { sendToGuest, type SendDeps } from "../email/send";
 import * as T from "../email/templates";
 import { canEmail } from "../rules/contact";
@@ -32,6 +32,10 @@ export async function tick(deps: SendDeps): Promise<TickResult> {
       }
     }
     if (deps.clock.now() >= ev.closes_at && (await closeEvent(deps, ev.id)).closed) out.closed++;
+  }
+  // Retry close emails (final headcount, waitlist, escalations) that failed during a provider outage at close.
+  for (const ev of await deps.store.listEvents()) {
+    if (ev.closed_at && (await needsCloseRetry(deps, ev.id, ev.closed_at))) await sendCloseEmails(deps, ev.id);
   }
   return out;
 }

@@ -5,5 +5,5 @@ if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile?.
 const hasDb = !!process.env.DATABASE_URL;
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(import.meta.dirname) } },
-  test: { include: ["tests/**/*.test.ts"], exclude: [...(process.env.READER_LIVE === "1" ? [] : ["tests/**/*.live.test.ts"]), ...(hasDb ? [] : ["tests/**/*.pg.test.ts"])] },
+  test: { include: ["tests/**/*.test.ts"], exclude: [...(process.env.PERF === "1" ? [] : ["tests/**/*.perf.test.ts"]), ...(process.env.READER_LIVE === "1" ? [] : ["tests/**/*.live.test.ts"]), ...(hasDb ? [] : ["tests/**/*.pg.test.ts"])] },
 });

@@ -13,11 +13,13 @@ export async function POST(req: Request) {
   const raw = await req.text();
   let evt: { type?: string; data?: { email_id?: string; message_id?: string } };
   try {
-    evt = new Webhook(secret).verify(raw, {
+    // svix 2.x verify() only throws on a bad signature and returns nothing, so parse the verified body ourselves.
+    new Webhook(secret).verify(raw, {
       "svix-id": req.headers.get("svix-id") ?? "",
       "svix-timestamp": req.headers.get("svix-timestamp") ?? "",
       "svix-signature": req.headers.get("svix-signature") ?? "",
-    }) as unknown as typeof evt;
+    });
+    evt = JSON.parse(raw);
   } catch {
     return NextResponse.json({ error: "invalid signature" }, { status: 401 });
   }

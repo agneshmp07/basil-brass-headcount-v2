@@ -102,7 +102,7 @@ The loop changes only how replies are **read**. Counting, capacity and seat orde
 | 2 | Roster parser | App | Input | Reads the `Guests` and `Event` sheets, normalises headers and VIP values | `lib/roster/parse.ts` |
 | 3 | File validator | App | Input | Collects every error; if any, emails the host and sends nothing to guests | `lib/roster/validate.ts` |
 | 4 | File-error email | Host | Input | Lists what is wrong | `lib/email/templates.ts#fileError` |
-| 5 | Scheduler (tick) | App | Context | Every minute: due invites, reminders, clarifications, window close | `app/api/tick/route.ts`, `lib/scheduler/tick.ts` |
+| 5 | Scheduler (tick) | App | Context | Every minute: due invites, reminders, clarifications, window close; retries close emails that failed (up to 24 h) | `app/api/tick/route.ts`, `lib/scheduler/tick.ts` |
 | 5a | External cron | cron-job.org | Trigger | Calls `POST /api/tick` every minute with `Authorization: Bearer CRON_SECRET` (Vercel Hobby allows only daily crons). Unauthorised calls get 401. | cron-job.org job (outside the repo) |
 | 6 | Contact rules | App | Context | `canEmail(guest, kind)`: do-not-contact, ≤2 reminders, ≤1 clarification, before close | `lib/rules/contact.ts` |
 | 7 | Outbound sender | Email | Context | Re-checks `canEmail` at send time; sends only to this event's guests and host; `[EV-ID]` subject; Reply-To token | `lib/email/send.ts`, `lib/email/provider.ts`; sends via `lib/email/smtp.ts` (host's Google Workspace account) |
@@ -110,7 +110,7 @@ The loop changes only how replies are **read**. Counting, capacity and seat orde
 | 9 | Reply inbox | Email | Processing | Webhook; matches the reply to a guest by token; stores raw text; skips auto-replies | `app/api/inbound/resend/route.ts` (Resend `email.received`, Svix-signed; body fetched via API); `app/api/inbound/route.ts` (Postmark, alternative) |
 | 10 | Reply reader | AI | Processing | One reply becomes a `ReplyReading` (schema-checked, confidence) | `lib/reader/readReply.ts`, `lib/reader/prompt.ts` |
 | 11 | Guest state updater | App | Processing | Applies the reading: YES / NO / UNCLEAR / OPT_OUT, sets `do_not_contact` | `lib/guests/applyReading.ts` |
-| 12 | Window close job | App | Processing | Freezes replies, runs the allocator, sends waitlist and escalation emails, saves results, then sends the final email | `lib/close/closeEvent.ts` |
+| 12 | Window close job | App | Processing | Freezes replies, runs the allocator and saves results once; then sends waitlist, escalation and final emails (safe to retry after an email outage) | `lib/close/closeEvent.ts` |
 | 13 | Seat allocator | App | Processing | Pure function: VIPs first, reply order, first-fit, capacity assert | `lib/allocate/allocate.ts` |
 | 14 | Waitlist notice | Guests | Processing | Clear "no seat yet" email to guests who did not fit | `lib/email/templates.ts#waitlist` |
 | 15 | ESCALATION email 🟧 | Host | Processing | One per VIP with no reply: `[EV-01] ESCALATION [G004]`. The VIP is not counted; the host decides what to do | `lib/email/templates.ts#escalation` |
