@@ -11,7 +11,7 @@ version: 1
 | Spoofed inbound webhook | `INBOUND_WEBHOOK_SECRET` (basic auth / header) required; unknown token → unmatched, host notified. |
 | Unauthorised tick | `CRON_SECRET` bearer required. |
 | Unauthorised upload | `ADMIN_PASSCODE`, constant-time compare. |
-| Emailing wrong people (caterer, third parties) | Recipient allowlist in `send.ts`; no caterer address stored anywhere. |
+| Emailing wrong people (anyone outside the event) | Recipient allowlist in `send.ts`: only the event's guests and host. |
 | Spamming guests | Idempotency keys, contact rules re-checked at send time, max 2 reminders, 1 clarification. |
 | PII (names, emails, diets) | Service-role key server-side only; no PII in logs; reply text sent to LLM is cleaned of quoted history/signatures. |
 | Guessable reply tokens | 128-bit random tokens (`crypto.randomBytes(16)`). |

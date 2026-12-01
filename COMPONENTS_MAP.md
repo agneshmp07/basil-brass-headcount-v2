@@ -2,77 +2,99 @@
 
 Companion to `BUILD_PROMPT.md`. This maps every component to its lane, its job, and the file or table that implements it.
 
-**Principle:** the AI reads, the code decides. The host decides at three gates. The caterer is outside the system.
+**Principle:** the AI reads, the code decides. The host decides at three gates (🟧). The system emails only the event's guests and its host.
 
-## 1. Flow
+## 1. Flow (stages run left to right)
 
 ```mermaid
 flowchart LR
-  subgraph HOST[Host]
-    H1[Uploads guest list]
-    H2[Gets file error]
-    H3{{Gate: decides on silent VIPs}}
-    H4{{Gate: reviews & forwards to caterer}}
-    H5[Records actual arrivals]
-    H6{{Gate: approves fixes}}
+  subgraph TRIGGER[1 · Trigger]
+    direction TB
+    T1[Host uploads the guest list .xlsx]
+    T2[cron-job.org calls /api/tick every minute]
   end
-  subgraph GUESTS[Guests]
-    G1[Gets invite / reminders / clarification]
-    G2[Replies in own words]
-    G3[Gets waitlist notice]
+  subgraph INPUT[2 · Input]
+    direction TB
+    I1[Roster parser reads the Guests and Event sheets]
+    I2[File validator collects every error]
+    I3[File-error email to host; zero guest emails sent]
   end
-  subgraph CRON[cron-job.org]
-    C1[Every 1 min: POST /api/tick + Bearer CRON_SECRET]
+  subgraph CONTEXT[3 · Context]
+    direction TB
+    C1[Scheduler: who is due an invite, reminder or clarification]
+    C2[Contact rules: max 2 reminders, max 1 clarification, never re-email a decliner or opt-out]
+    C3[Outbound sender: host's Google Workspace SMTP, subject starts with the event ID]
+    C4[Guests get invite, reminders or clarification and reply in their own words]
   end
-  subgraph EMAIL[Email]
-    E1[Outbound sender: host's Google Workspace SMTP, subject starts EV-ID]
-    E2[Reply inbox: Resend inbound webhook, rsvp+token at resend.app]
-    E3[Result emails]
+  subgraph PROCESSING[4 · Processing]
+    direction TB
+    P1[Reply inbox: Resend webhook matches each reply to a guest by token]
+    P2[AI reply reader: reply becomes YES, NO, UNCLEAR or OPT_OUT, plus-ones, dietary]
+    P3[Guest state updater: first unclear reply gets one clarification email]
+    P4[Window close: replies frozen]
+    P5[[Seat allocator: VIPs first, then reply order, capacity includes plus-ones]]
+    P6[Waitlist email to guests who did not fit]
+    P7{{🟧 ESCALATION email to host for each VIP who never replied; host decides}}
+    P8[(Final list saved to final_results)]
   end
-  subgraph AI[LLM reply reader]
-    A1[Reads each reply → JSON]
-    A2[Misread finder: v2]
-  end
-  subgraph APP[Headcount app: code]
-    P1[Validates file]
-    P2[Scheduler & contact rules]
-    P3[[Seat allocator]]
-    P4[Final headcount report]
-    P5[Accuracy report: v2]
-    P6[Insights: v2]
-  end
-  subgraph DB[Neon Postgres]
-    D1[(events, guests)]
-    D2[(messages, reply_readings)]
-    D3[(final_results)]
-    D4[(actuals)]
-    D5[(rule_versions)]
+  subgraph OUTPUT[5 · Output]
+    direction TB
+    O1["📧 Final headcount email to the host
+    Subject: [EV-01] Final headcount
+    • one line per guest in sheet order, e.g. G001 | ATTENDING | 2
+    • total headcount including plus-ones
+    • dietary counts for attending people only
+    • notes: late replies not counted; replies still unclear after clarification counted as not attending"]
   end
 
-  H1 --> P1
-  P1 -- invalid --> H2
-  P1 -- valid --> D1
-  P1 --> P2
-  C1 --> P2
-  D2 --> P2
-  P2 --> E1 --> G1 --> G2 --> E2 --> A1
-  A1 -- unclear, first time --> E1
-  A1 --> D2
-  A1 --> P3
-  P3 --> P4 --> E3
-  P3 -- silent VIP --> H3
-  E3 --> H4
-  E3 --> G3
-  P4 --> D3
-  H4 --> H5 --> P5 --> D4
-  P5 --> P6 --> A2
-  D4 --> A2 --> H6 --> D5
-  D5 -. next event .-> A1
-  D5 -. next event .-> P3
-  H4 -. host forwards, never the app .-> CATERER[(Caterer: outside system)]
+  T1 --> I1 --> I2
+  I2 -- errors --> I3
+  I2 -- valid --> C1
+  T2 --> C1
+  C1 --> C2 --> C3 --> C4 --> P1 --> P2 --> P3
+  P3 -- still waiting --> C1
+  P3 --> P4 --> P5
+  P5 --> P6
+  P5 --> P7
+  P5 --> P8
+  P5 --> O1
 ```
 
-## 2. Components by lane
+## 1a. Feedback loop: each event teaches the next one to read replies better
+
+Read top to bottom. Each box says what happens and who does it.
+
+```mermaid
+flowchart TB
+  F0["📧 The Final headcount email told the host who is coming: the prediction"]
+  F1["FEEDBACK · Host: after the event, enters how many people actually came (per guest or one total) on the Actuals page"]
+  F2["FEEDBACK · Host: marks each reply the AI read wrongly, e.g. 'might come, will confirm' read as YES"]
+  F3["FEEDBACK · App: accuracy report = predicted vs actual headcount, guests who did not match, list of misread replies"]
+  F4["IMPROVE · App: insights across all events = no-reply rate, clarification rate, and whether the headcount error is shrinking"]
+  F5["IMPROVE · Second AI model (misread finder): studies the misread replies and SUGGESTS a fix, either an extra instruction for the reader or a new dietary category. It never applies anything."]
+  F6{{"🟧 IMPROVE · Host: approves or rejects each suggestion on the Rules page"}}
+  F7[("IMPROVE · App: the approved fix is saved as a new rule version")]
+  F8["NEXT EVENT · App: the new event is pinned to the latest approved rule version, so the AI reply reader uses the improved instructions and dietary categories"]
+
+  F0 --> F1 --> F2 --> F3 --> F4 --> F5 --> F6
+  F6 -- approved --> F7 --> F8
+  F6 -- rejected: nothing changes --> F8
+  F8 -. better readings give a more accurate headcount email .-> F0
+```
+
+| Step | What happens | Who | Where |
+|---|---|---|---|
+| Act | The app predicts the headcount and emails it to the host | App | `lib/close/closeEvent.ts`, `lib/report/finalReport.ts` |
+| Signal | Host records actual arrivals and marks replies the AI misread | Host | `app/events/[id]/actuals/page.tsx`, `app/api/readings/[id]/mark-wrong/route.ts` |
+| Measure | Predicted vs actual, list of misreads, trend across events | App | `lib/feedback/accuracy.ts`, `lib/feedback/insights.ts` |
+| Suggest | A second model proposes reader instructions or new dietary categories; never applies them | AI | `lib/feedback/misreadFinder.ts`, `app/api/rules/suggest/route.ts` |
+| Decide | Host approves or rejects each suggestion | Host 🟧 | `app/rules/page.tsx`, `app/api/rules/[id]/approve`, `app/api/rules/[id]/reject` |
+| Store | An approved suggestion becomes a rule version | App | `rule_versions` table |
+| Apply | The next uploaded event is pinned to the latest approved version; the reader uses it | App | `lib/roster/ingest.ts`, `lib/reader/readReply.ts` |
+
+The loop changes only how replies are **read**. Counting, capacity and seat order stay fixed, tested code.
+
+## 2. Components by stage
 
 | # | Component | Lane | Stage | Does | Implemented in |
 |---|---|---|---|---|---|
@@ -83,22 +105,21 @@ flowchart LR
 | 5 | Scheduler (tick) | App | Context | Every minute: due invites, reminders, clarifications, window close | `app/api/tick/route.ts`, `lib/scheduler/tick.ts` |
 | 5a | External cron | cron-job.org | Trigger | Calls `POST /api/tick` every minute with `Authorization: Bearer CRON_SECRET` (Vercel Hobby allows only daily crons). Unauthorised calls get 401. | cron-job.org job (outside the repo) |
 | 6 | Contact rules | App | Context | `canEmail(guest, kind)`: do-not-contact, ≤2 reminders, ≤1 clarification, before close | `lib/rules/contact.ts` |
-| 7 | Outbound sender | Email | Context | Re-checks `canEmail` at send time; `[EV-ID]` subject; Reply-To token | `lib/email/send.ts`, `lib/email/provider.ts`; sends via `lib/email/smtp.ts` (host's Google Workspace account) |
+| 7 | Outbound sender | Email | Context | Re-checks `canEmail` at send time; sends only to this event's guests and host; `[EV-ID]` subject; Reply-To token | `lib/email/send.ts`, `lib/email/provider.ts`; sends via `lib/email/smtp.ts` (host's Google Workspace account) |
 | 8 | Guest emails | Guests | Context | Invite, reminder, clarification | `lib/email/templates.ts` |
 | 9 | Reply inbox | Email | Processing | Webhook; matches the reply to a guest by token; stores raw text; skips auto-replies | `app/api/inbound/resend/route.ts` (Resend `email.received`, Svix-signed; body fetched via API); `app/api/inbound/route.ts` (Postmark, alternative) |
 | 10 | Reply reader | AI | Processing | One reply becomes a `ReplyReading` (schema-checked, confidence) | `lib/reader/readReply.ts`, `lib/reader/prompt.ts` |
 | 11 | Guest state updater | App | Processing | Applies the reading: YES / NO / UNCLEAR / OPT_OUT, sets `do_not_contact` | `lib/guests/applyReading.ts` |
-| 12 | Seat allocator | App | Processing | Pure function: VIPs first, reply order, first-fit, capacity assert | `lib/allocate/allocate.ts` |
-| 13 | Window close job | App | Output | Freeze, allocate, waitlist emails, escalations, report, save | `lib/close/closeEvent.ts` |
-| 14 | Final headcount report | App | Output | Exact `G001 \| ATTENDING \| 2` format, total, dietary counts | `lib/report/finalReport.ts` |
-| 15 | ESCALATION email | Host | Output | One per VIP with no reply: `[EV-01] ESCALATION [G004]` | `lib/email/templates.ts#escalation` |
-| 16 | Waitlist notice | Guests | Output | Clear "no seat yet" email | `lib/email/templates.ts#waitlist` |
-| 17 | Host review gate | Host | Output | The host checks the report and forwards it to the caterer (manual) | — (outside the app) |
-| 18 | Actuals form | Host | Feedback | Enter who actually came | `app/events/[id]/actuals/page.tsx` (v2) |
-| 19 | Accuracy report | App | Feedback | Predicted vs actual, misreads flagged by the host | `lib/feedback/accuracy.ts` (v2) |
-| 20 | Insights | App | Improve | Across events: no-reply rate, clarification rate, error trend | `lib/feedback/insights.ts` (v2) |
-| 21 | Misread finder | AI | Improve | Suggests prompt and category fixes; never applies them | `lib/feedback/misreadFinder.ts` (v2) |
-| 22 | Approve gate | Host | Improve | Accept or reject each suggestion | `app/rules/page.tsx` (v2) |
+| 12 | Window close job | App | Processing | Freezes replies, runs the allocator, sends waitlist and escalation emails, saves results, then sends the final email | `lib/close/closeEvent.ts` |
+| 13 | Seat allocator | App | Processing | Pure function: VIPs first, reply order, first-fit, capacity assert | `lib/allocate/allocate.ts` |
+| 14 | Waitlist notice | Guests | Processing | Clear "no seat yet" email to guests who did not fit | `lib/email/templates.ts#waitlist` |
+| 15 | ESCALATION email 🟧 | Host | Processing | One per VIP with no reply: `[EV-01] ESCALATION [G004]`. The VIP is not counted; the host decides what to do | `lib/email/templates.ts#escalation` |
+| 16 | **Final headcount email** | Host | **Output** | The only output. `[EV-01] Final headcount`: one `G001 \| ATTENDING \| 2` line per guest in sheet order, total including plus-ones, dietary counts for attending people, notes for late or still-unclear replies | `lib/report/finalReport.ts`, sent by `lib/close/closeEvent.ts` |
+| 17 | Actuals form | Host | Feedback | Enter who actually came; mark replies the AI misread | `app/events/[id]/actuals/page.tsx`, `app/api/readings/[id]/mark-wrong/route.ts` (v2) |
+| 18 | Accuracy report | App | Feedback | Predicted vs actual, misreads flagged by the host | `lib/feedback/accuracy.ts` (v2) |
+| 19 | Insights | App | Improve | Across events: no-reply rate, clarification rate, error trend | `lib/feedback/insights.ts` (v2) |
+| 20 | Misread finder | AI | Improve | Suggests reader-instruction and dietary-category fixes; never applies them | `lib/feedback/misreadFinder.ts` (v2) |
+| 21 | Approve gate 🟧 | Host | Improve | Accept or reject each suggestion; an approved one becomes the rule version the next event's reader uses | `app/rules/page.tsx` (v2) |
 
 ## 3. Data model (Neon Postgres; migrations in `supabase/migrations/`, run with `npm run migrate`)
 
@@ -193,7 +214,7 @@ scripts/simulate-event.ts
 
 | Rule | Enforced by | Test |
 |---|---|---|
-| Never contact the caterer | No caterer address anywhere; the sender only allows guest and host emails for the event | `send.test.ts` rejects other recipients |
+| Email only this event's guests and host | The sender rejects any other recipient | `send.test.ts` rejects other recipients |
 | Bad file sends nothing | `validate.ts` runs before any guest is created | `roster.test.ts`: guest message count = 0 |
 | ≤ 2 reminders, unreplied only | `contact.ts` + idempotency key | `contact.test.ts` over a fake clock |
 | Declined or opted out are never emailed | `contact.ts` re-checked inside `send.ts` | Reply "no", then advance the clock: zero sends |

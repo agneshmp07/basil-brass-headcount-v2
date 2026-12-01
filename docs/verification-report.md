@@ -12,7 +12,7 @@ date: 2026-11-30
 ## Hard rules → tests
 | Rule | Test(s) | Status |
 |---|---|---|
-| HR-1 never contact caterer / only guests+host | `send.test.ts` (recipient_not_allowed), `tick.test.ts`, `e2e` recipient scan | ✅ |
+| HR-1 email only guests + host | `send.test.ts` (recipient_not_allowed), `tick.test.ts`, `e2e` recipient scan | ✅ |
 | HR-2 bad file → nothing sent | `roster.test.ts` (0 guests, 0 guest messages) | ✅ |
 | HR-3 one invite per guest | `tick.test.ts`, `e2e` (exactly 60) | ✅ |
 | HR-4 ≤2 reminders, unreplied, timed, none after close | `contact.test.ts`, `tick.test.ts`, `e2e` | ✅ |

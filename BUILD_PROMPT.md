@@ -19,7 +19,7 @@ Build a web app where the **event host uploads one Excel file** and the system:
 
 ## 2. Hard rules (never break these; each one needs a test)
 
-1. **Never contact the caterer.** The system emails guests and the host only.
+1. **Email only this event's guests and host.** The sender rejects any other recipient.
 2. **Bad file, nothing sent.** If validation fails, email the host the list of errors and send **zero** guest emails.
 3. **One invite per guest** at the start.
 4. **At most 2 reminders** per guest, and only to guests who haven't replied. The first goes `reminder_gap_minutes` after the invite, the second one gap later, and none after the window closes.
@@ -185,7 +185,7 @@ Matching replies to guests: send with `Reply-To: rsvp+{guest_token}@{INBOUND_DOM
 
 ## 11. Out of scope
 
-SMS or WhatsApp, a caterer integration, guest-facing web forms, payments, multiple organisations, user accounts, and analytics dashboards beyond the accuracy report.
+SMS or WhatsApp, integrations with other vendors, guest-facing web forms, payments, multiple organisations, user accounts, and analytics dashboards beyond the accuracy report.
 
 ## 12. Milestones (build and test in this order)
 

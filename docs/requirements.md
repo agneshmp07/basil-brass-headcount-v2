@@ -6,7 +6,7 @@ version: 1
 # Requirements: Basil & Brass Headcount System
 
 **Problem:** headcount wrong for ~1 in 3 events; each error costs ₹40–60k in over-ordered catering.
-**Users:** event host (uploads, receives reports, decides at gates); guests (email only). Caterer is outside the system.
+**Users:** event host (uploads, receives reports, decides at gates); guests (email only). No one else is contacted.
 
 ## Functional
 | ID | Requirement |
@@ -40,4 +40,4 @@ HR-1…HR-12 exactly as BUILD_PROMPT §2. Each has a named test (see `docs/verif
 - A-6 Opt-out with a clear "yes, I'll come" still counts as attending, but they get no further email (incl. waitlist).
 
 ## Out of scope
-SMS/WhatsApp, caterer integration, guest web forms, payments, multi-org, user accounts, dashboards beyond accuracy.
+SMS/WhatsApp, other vendor integrations, guest web forms, payments, multi-org, user accounts, dashboards beyond accuracy.
