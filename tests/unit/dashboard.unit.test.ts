@@ -1,7 +1,6 @@
-/** UNIT: dashboard numbers and attention items; sign-in cookie. */
-import { afterEach, describe, expect, it, vi } from "vitest";
+/** UNIT: dashboard numbers and attention items. */
+import { describe, expect, it } from "vitest";
 import { attentionItems, eventRow } from "@/lib/dashboard/summary";
-import { dashToken, isSignedIn } from "@/lib/dashboard/session";
 import type { Event, FinalResult, Guest, Message } from "@/lib/types";
 
 const ev = (closed = false) => ({ id: "e1", event_code: "EV-01", name: "Dinner", venue_capacity: 10, closes_at: new Date(), closed_at: closed ? new Date() : null } as Event);
@@ -35,20 +34,5 @@ describe("attentionItems", () => {
     expect(items.map((i) => i.kind)).toEqual(["escalation", "delivery", "unmatched"]);
     expect(items[0].title).toBe("VIP G006 never replied");
     expect(items[1].detail).toContain("Failed 2 times");
-  });
-});
-
-describe("dashboard sign-in cookie", () => {
-  afterEach(() => vi.unstubAllEnvs());
-  it("accepts only the token for the current passcode", () => {
-    vi.stubEnv("ADMIN_PASSCODE", "secret");
-    expect(isSignedIn(dashToken("secret"))).toBe(true);
-    expect(isSignedIn(dashToken("other"))).toBe(false);
-    expect(isSignedIn(undefined)).toBe(false);
-    expect(dashToken("secret")).not.toContain("secret");
-  });
-  it("edge: no passcode configured locks the dashboard", () => {
-    vi.stubEnv("ADMIN_PASSCODE", "");
-    expect(isSignedIn("")).toBe(false);
   });
 });

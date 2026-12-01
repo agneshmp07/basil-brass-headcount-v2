@@ -1,8 +1,6 @@
-import { cookies } from "next/headers";
 import type { CSSProperties, ReactNode } from "react";
 import { getDeps } from "@/lib/deps";
 import { attentionItems, eventRow, type Attention } from "@/lib/dashboard/summary";
-import { DASH_COOKIE, isSignedIn } from "@/lib/dashboard/session";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · Basil & Brass Headcount" };
@@ -11,7 +9,6 @@ const C = { ink: "#1C2321", muted: "#5B6460", body: "#3F4744", line: "#E4E1D8", 
 const card: CSSProperties = { background: "#fff", border: `1px solid ${C.line}`, borderRadius: 14, padding: 20 };
 const h2: CSSProperties = { margin: 0, fontSize: 20, fontWeight: 600 };
 const pill = (bg: string, fg: string): CSSProperties => ({ display: "inline-block", padding: "3px 10px", borderRadius: 99, fontSize: 12, fontWeight: 600, background: bg, color: fg });
-const btn: CSSProperties = { minHeight: 44, padding: "0 18px", borderRadius: 10, border: 0, background: C.brand, color: "#fff", font: "inherit", fontWeight: 600, cursor: "pointer" };
 const ATT: Record<Attention["kind"], { label: string; bg: string; fg: string }> = {
   escalation: { label: "Escalation", bg: "#FBE9D9", fg: "#8A3B12" },
   delivery: { label: "Email not delivered", bg: "#FFF1CC", fg: "#6B4A00" },
@@ -36,27 +33,7 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function SignIn({ wrong }: { wrong: boolean }) {
-  return (
-    <Shell>
-      <section style={{ ...card, maxWidth: 420 }}>
-        <h1 style={{ ...h2, fontSize: 24 }}>Sign in</h1>
-        <p style={{ color: C.body }}>Enter the host passcode to see your events.</p>
-        <form method="post" action="/api/dashboard/login" style={{ display: "grid", gap: 12 }}>
-          <label style={{ display: "grid", gap: 4, fontWeight: 500 }}>Passcode
-            <input name="passcode" type="password" required autoFocus style={{ minHeight: 44, padding: "0 12px", border: "1px solid #C9C5BA", borderRadius: 10, font: "inherit" }} />
-          </label>
-          {wrong && <p role="alert" style={{ margin: 0, color: "#8A3B12" }}>Wrong passcode.</p>}
-          <button style={btn}>Sign in</button>
-        </form>
-      </section>
-    </Shell>
-  );
-}
-
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ wrong?: string }> }) {
-  if (!isSignedIn((await cookies()).get(DASH_COOKIE)?.value)) return <SignIn wrong={(await searchParams).wrong === "1"} />;
-
+export default async function Dashboard() {
   const { store, clock } = await getDeps();
   const events = (await store.listEvents()).sort((a, b) => +b.created_at - +a.created_at);
   const data = await Promise.all(events.map(async (e) => {
@@ -84,7 +61,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <h1 style={{ margin: 0, fontSize: 32 }}>Events</h1>
           <p style={{ margin: "4px 0 0", color: C.muted }}>{rows.length} total · reload to refresh (the app checks every minute)</p>
         </div>
-        <form method="post" action="/api/dashboard/login"><input type="hidden" name="signout" value="1" /><button style={{ ...btn, background: "#fff", color: C.brand, border: `1px solid ${C.brand}` }}>Sign out</button></form>
       </div>
 
       <section aria-label="Summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 24 }}>
